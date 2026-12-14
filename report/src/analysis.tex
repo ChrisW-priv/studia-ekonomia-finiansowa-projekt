@@ -1,15 +1,119 @@
 \section{Analiza}
 
+Okres analizy: 5 lat, pełne miesiące, od 2021-12-01 do 2026-11-30 (włącznie). Stopy zwrotu
+są prostymi stopami zwrotu z cen zamknięcia. Ceny CEZ pochodzą ze stooq i są skorygowane
+o dywidendy.
+
 \subsection{Stopy zwrotu i ryzyko}
-TODO
+
+Rysunek~\ref{fig:monthly} przedstawia miesięczne stopy zwrotu z ostatnich 5 lat (60 miesięcy),
+a rysunki~\ref{fig:prices1y} i~\ref{fig:daily1y} dzienne notowania i stopy zwrotu z ostatniego roku
+(2025-12-01 -- 2026-11-30).
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{figures/monthly_returns.png}
+  \caption{Miesięczne stopy zwrotu spółek, 2021-12 -- 2026-11.}
+  \label{fig:monthly}
+\end{figure}
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{figures/prices_1y.png}
+  \caption{Kursy zamknięcia z ostatniego roku. Czerwone punkty to trzy największe dzienne ruchy.}
+  \label{fig:prices1y}
+\end{figure}
+
+\begin{figure}[p]
+  \centering
+  \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{figures/daily_returns_1y.png}
+  \caption{Dzienne stopy zwrotu z ostatniego roku.}
+  \label{fig:daily1y}
+\end{figure}
+
+\paragraph{Największe dzienne ruchy w ostatnim roku.}
+Tabela~\ref{tab:moves} zestawia trzy największe dzienne zmiany kursu każdej spółki wraz ze stopą
+zwrotu WIG i ropy Brent z tego samego dnia. Pozwala to odróżnić ruchy wspólne dla rynku od ruchów
+specyficznych dla spółki. Ruch ENA, PGE i TPE w dniu 2026-03-17 (od +10\% do +14\%) przy
+wzroście WIG o 2,2\% wskazuje na zdarzenie dotyczące całego sektora, a nie jednej spółki.
+
+\begin{table}[ht]
+  \centering
+  \small
+  \input{tables/top_moves.tex}
+  \caption{Największe dzienne ruchy kursu, ostatni rok.}
+  \label{tab:moves}
+\end{table}
+
+\paragraph{Wyjaśnienie zmian.} TODO: dla każdego dnia z tabeli~\ref{tab:moves} dopisać przyczynę
+(raporty, dywidendy, decyzje regulatora, zmiany cen energii).
 
 \subsection{CAPM i APT}
-TODO
 
-\subsection{Event study}
-TODO
+Model CAPM szacujemy na miesięcznych nadwyżkowych stopach zwrotu (60 obserwacji):
+$r_i - r_f = \alpha_i + \beta_i (r_{WIG} - r_f) + \varepsilon_i$. Portfelem rynkowym jest WIG, a stopą
+wolną od ryzyka rentowność 10-letnich obligacji skarbowych Polski (miesięczna, OECD, podzielona przez 12).
+
+\begin{table}[ht]
+  \centering
+  \input{tables/capm.tex}
+  \caption{CAPM (rynek: WIG). Gwiazdki: istotność $*$ 10\%, $**$ 5\%, $***$ 1\%.}
+  \label{tab:capm}
+\end{table}
+
+Istotnie dodatnią betę mają PKN (1,19), MLS (1,34), OND (1,29), PGE (0,83), TPE (0,81) i ENA (0,59).
+Dla CEZ i PEP beta jest statystycznie nieodróżnialna od zera. Siła wyjaśniająca modelu jest niska
+(najwyższe $R^2$: PKN 0,43, OND 0,30, MLS 0,20), więc większość zmienności ma charakter
+specyficzny dla spółki. Alfa jest istotna tylko dla MLS (ujemna, około $-4{,}2\%$ miesięcznie).
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.7\textwidth]{figures/capm.png}
+  \caption{Beta a średnia nadwyżkowa stopa zwrotu.}
+\end{figure}
+
+Model APT (wieloczynnikowy) szacujemy na tych samych danych. Czynniki: nadwyżkowa stopa zwrotu WIG,
+ropa Brent, gaz TTF, kurs EUR/PLN oraz miesięczna zmiana rentowności 10-letnich obligacji (w p.p.).
+
+\begin{table}[ht]
+  \centering
+  \small
+  \input{tables/apt.tex}
+  \caption{APT: współczynniki czynników. Gwiazdki jak w tabeli~\ref{tab:capm}.}
+  \label{tab:apt}
+\end{table}
+
+Dodatkowe czynniki poprawiają dopasowanie głównie dla PKN ($R^2_{adj}$ 0,55, istotny wpływ Brent: $+0{,}25$)
+i OND (0,32). Gaz TTF jest istotny tylko dla MLS, a zmiana rentowności jest istotna na poziomie 10\%
+dla CLC, ENA i OND (znak ujemny). Dla większości spółek model jako całość nie jest istotny
+(test F, $p<0{,}05$ tylko dla MLS, OND, PGE i PKN), co przy 60 obserwacjach i 6 parametrach nie dziwi.
+
+\paragraph{Ograniczenia.} Stopa wolna od ryzyka jest zastępczo średnią miesięczną z OECD, a dla listopada 2026
+przyjęto wartość z października. Czynniki APT wybrano na podstawie dostępności danych, nie testów.
 
 \subsection{VaR 95\% i 99\%}
+
+Value at Risk liczymy dla portfela umownego o wartości 100\,000~PLN, inwestowanego w jedną spółkę,
+na horyzoncie jednego dnia. Metoda historyczna to kwantyl empirycznego rozkładu dziennych stóp
+zwrotu; parametryczna zakłada rozkład normalny. Tabele pokazują wyniki dla 5 lat i dla ostatniego roku.
+
+\begin{table}[ht]
+  \centering
+  \input{tables/var_5y.tex}
+  \caption{VaR 1-dniowy (PLN), portfel 100\,000, dane z 5 lat.}
+\end{table}
+
+\begin{table}[ht]
+  \centering
+  \input{tables/var_1y.tex}
+  \caption{VaR 1-dniowy (PLN), portfel 100\,000, dane z ostatniego roku.}
+\end{table}
+
+Najniższe ryzyko ma CEZ (około 3\,100~PLN przy 95\%), najwyższe CLC (5\,500--7\,300~PLN).
+Przy poziomie 99\% VaR parametryczny bywa niższy od historycznego (np. PKN: 4\,780 wobec 5\,931),
+co wskazuje na grubsze ogony rozkładu zwrotów niż w modelu normalnym.
+
+\subsection{Event study}
 TODO
 
 \subsection{ESG}

@@ -1,2 +1,2 @@
--- params: $ticker, $name, $kind, $source
-INSERT INTO instruments VALUES ($ticker, $name, $kind, 'PLN', $source);
+-- params: $ticker, $name, $kind, $currency, $source
+INSERT INTO instruments VALUES ($ticker, $name, $kind, $currency, $source);

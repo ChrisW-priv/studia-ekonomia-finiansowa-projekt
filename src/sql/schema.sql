@@ -4,7 +4,7 @@ DROP TABLE IF EXISTS instruments;
 CREATE TABLE instruments (
     ticker   VARCHAR PRIMARY KEY,
     name     VARCHAR NOT NULL,
-    kind     VARCHAR NOT NULL CHECK (kind IN ('stock', 'index', 'rate')),
+    kind     VARCHAR NOT NULL CHECK (kind IN ('stock', 'index', 'rate', 'factor')),
     currency VARCHAR NOT NULL,
     source   VARCHAR NOT NULL
 );
