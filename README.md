@@ -3,6 +3,7 @@
 Projekt grupowy na zaliczenie przedmiotu (kurs 2600-zrz1ef_2026z_cw_gr1). Termin: **15 grudnia 2026, 23:55**.
 
 ## Opis zadania
+
 - Forma: raport lub prezentacja, przesyłane jako **PDF**; obliczenia jako **Excel lub kod**
 - Podpisanie przez wszystkich członków zespołu na 1 stronie (razem z nr grupy ćwiczeniowej 1/2 i indeksami)
 - Projekt przesyła jedna osoba za zespół
@@ -19,21 +20,21 @@ Projekt grupowy na zaliczenie przedmiotu (kurs 2600-zrz1ef_2026z_cw_gr1). Termin
 - Liczymy **VaR 95% i 99%** dla każdej spółki – wartość portfela umownego **100 000**
 - Sprawdzamy czy spółka posiada rating / ocenę **ESG**, jeśli tak, czy ta wartość się zmieniała w ostatnich latach
 
-### Spółki wybrane 
+### Spółki wybrane
 
-| Nazwa | Ticker |
-|---|---|
-| Orlen | PKN |
-| CEZ | CEZ |
-| PGE | PGE |
-| Tauron | TPE |
-| Enea | ENA |
-| Polenergia | PEP |
-| Kogeneracja | KGN |
-| Onde | OND |
-| Columbus Energy | CLC |
+| Nazwa           | Ticker |
+| --------------- | ------ |
+| Orlen           | PKN    |
+| CEZ             | CEZ    |
+| PGE             | PGE    |
+| Tauron          | TPE    |
+| Enea            | ENA    |
+| Polenergia      | PEP    |
+| Kogeneracja     | KGN    |
+| Onde            | OND    |
+| Columbus Energy | CLC    |
 
-Także wypisane [w tabeli w pliku](docs/spółki.tsv)
+Także wypisane [w tabeli w pliku](docs/sp%C3%B3%C5%82ki.tsv)
 
 ## Jak zbudować raport
 

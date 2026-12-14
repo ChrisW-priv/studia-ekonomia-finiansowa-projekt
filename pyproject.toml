@@ -18,3 +18,8 @@ dependencies = [
 [tool.jupytext]
 formats = "ipynb,py:percent"
 
+[dependency-groups]
+dev = [
+    "pre-commit>=4.7.0",
+]
+

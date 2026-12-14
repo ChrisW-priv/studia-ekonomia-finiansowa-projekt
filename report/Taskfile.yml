@@ -1,5 +1,4 @@
 version: "3"
-
 tasks:
   build:
     desc: Compile report to PDF
@@ -10,7 +9,6 @@ tasks:
       - pdflatex -output-directory=build src/main.tex
       - pdflatex -output-directory=build src/main.tex
       - mv build/main.pdf "Raport.pdf"
-
   clean:
     desc: Remove build artifacts
     cmds:
