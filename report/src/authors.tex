@@ -1,0 +1,14 @@
+% Lista autorów – dodaj linię: \addauthor{Imię Nazwisko}{nr indeksu}
+% Kolejność = kolejność na stronie tytułowej.
+\makeatletter
+\newcommand{\authorlist}{}
+\newcommand{\addauthor}[2]{%
+  \ifx\authorlist\empty\else\g@addto@macro\authorlist{\and}\fi
+  \g@addto@macro\authorlist{#1\\{\small indeks: #2}}%
+}
+\addauthor{Krzysztof Watras}{502415}
+\addauthor{Roksana Szauro}{???}
+\addauthor{Kinga Spaleniak}{???}
+\addauthor{Bartek Aniszewski}{???}
+\addauthor{Maciej Czerepak}{???}
+\makeatother

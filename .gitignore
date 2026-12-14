@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+*.ipynb
+data/db/*.db
+data/db/*.wal
+report/build/
+report/*.pdf
+*.aux
+*.log
+plan.md

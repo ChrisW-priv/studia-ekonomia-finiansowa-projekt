@@ -1,0 +1,20 @@
+version: "3"
+
+includes:
+  report:
+    taskfile: ./report/Taskfile.yml
+    dir: ./report
+
+tasks:
+  lab:
+    desc: Start JupyterLab
+    cmds:
+      - uv run jupyter lab
+  nb:
+    desc: Sync src/report.py -> report.ipynb (jupytext)
+    cmds:
+      - uv run jupytext --sync src/report.py
+  sync:
+    desc: Install/update Python deps
+    cmds:
+      - uv sync
