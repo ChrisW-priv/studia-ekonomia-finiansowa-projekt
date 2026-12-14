@@ -8,8 +8,10 @@ import yfinance as yf
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
 
-# ticker z docs/spółki.tsv -> symbol Yahoo (CEZ: notowanie na GPW, w PLN)
-YAHOO = {"CEZ": "CEZ.WA"}
+# CEZ nie jest pobierany z Yahoo (błędny Adj Close) – używamy ręcznie pobranego
+# data/raw/cez_d.csv ze stooq (ceny skorygowane o dywidendy).
+SKIP = {"CEZ"}
+YAHOO: dict[str, str] = {}
 
 
 def yahoo_symbol(ticker: str) -> str:
@@ -22,6 +24,8 @@ def main() -> None:
         companies = list(csv.DictReader(f, delimiter="\t"))
 
     for c in companies:
+        if c["Ticker"] in SKIP:
+            continue
         ticker, symbol = c["Ticker"], yahoo_symbol(c["Ticker"])
         df = yf.Ticker(symbol).history(period="max", auto_adjust=False)
         df.index = df.index.tz_localize(None).normalize()
