@@ -33,6 +33,7 @@ Projekt grupowy na zaliczenie przedmiotu (kurs 2600-zrz1ef_2026z_cw_gr1). Termin
 | Kogeneracja     | KGN    |
 | Onde            | OND    |
 | Columbus Energy | CLC    |
+| ML System       | MLS    |
 
 Także wypisane [w tabeli w pliku](docs/sp%C3%B3%C5%82ki.tsv)
 
