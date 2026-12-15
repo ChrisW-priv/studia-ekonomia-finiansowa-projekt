@@ -337,7 +337,7 @@ def main() -> None:
     write_tex("apt", to_latex(
         a[["ticker", *cols, "r2_adj"]],
         ["Spółka", "Rynek (WIG)", "Brent", "TTF", "EUR/PLN", r"$\Delta$ rent. 10Y", r"$R^2_{adj}$"],
-        {"r2_adj": "{:.2f}"}))
+        {"r2_adj": "{:,.2f}"}))
     for name, v in (("var_5y", v5), ("var_1y", v1)):
         write_tex(name, to_latex(
             v[["ticker", "n", "hist_95", "norm_95", "hist_99", "norm_99"]],
@@ -348,13 +348,15 @@ def main() -> None:
     write_tex("top_moves", to_latex(
         mv[["ticker", "date", "ret", "wig", "brent", "close"]],
         ["Spółka", "Data", "Zwrot", "WIG", "Brent", "Kurs"],
-        {"ret": "{:+.1%}", "wig": "{:+.1%}", "brent": "{:+.1%}", "close": "{:.2f}"}))
+        {"ret": "{:+.1%}", "wig": "{:+.1%}", "brent": "{:+.1%}", "close": "{:,.2f}"}))
 
     rs = returns_summary(rd, rm, tickers)
+    mc = pd.read_csv(ROOT / "data" / "raw" / "market_cap.csv")[["ticker", "market_cap_pln_mln"]]
+    rs = rs.merge(mc, on="ticker", how="left").sort_values("market_cap_pln_mln", ascending=False, na_position="last")
     write_tex("returns_summary", to_latex(
-        rs[["ticker", "cum_1y", "vol_1y", "mean_m", "cum_5y", "vol_m"]],
-        ["Spółka", "zwrot 1 r.", "zmienn. 1 r.", "śr. mies. 5 l.", "zwrot 5 l.", "zmienn. mies. 5 l."],
-        {k: "{:+.1f}" for k in ("cum_1y", "mean_m", "cum_5y")} | {k: "{:.1f}" for k in ("vol_1y", "vol_m")}))
+        rs[["ticker", "market_cap_pln_mln", "cum_1y", "vol_1y", "mean_m", "cum_5y", "vol_m"]],
+        ["Spółka", "kapit. (mln zł)", "zwrot 1 r.", "zmienn. 1 r.", "śr. mies. 5 l.", "zwrot 5 l.", "zmienn. mies. 5 l."],
+        {"market_cap_pln_mln": "{:,.0f}"} | {k: "{:+.1f}" for k in ("cum_1y", "mean_m", "cum_5y")} | {k: "{:.1f}" for k in ("vol_1y", "vol_m")}))
 
     pd.set_option("display.width", 200)
     print(rs.round(1).to_string(index=False))

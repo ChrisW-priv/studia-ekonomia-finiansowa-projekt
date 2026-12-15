@@ -1,0 +1,38 @@
+\section*{Streszczenie}
+
+Raport analizuje dziesięć spółek notowanych na Giełdzie Papierów Wartościowych w Warszawie (GPW),
+reprezentujących sektor energetyczny i paliwowy. Spółki zostały zebrane w tabeli~\ref{tab:summary-companies}.
+Jako rynek odniesienia przyjęto indeks WIG, a dane pochodzą z notowań zamknięcia (Yahoo Finance, stooq).
+
+\begin{table}[h]
+  \centering
+  \footnotesize
+  \begin{tabular}{@{}l l r l p{4.6cm}@{}}
+    \toprule
+    \textbf{Spółka} & \textbf{Ticker} & \textbf{Kapitalizacja (mln zł)} & \textbf{Rynek} & \textbf{Segment} \\
+    \midrule
+    Orlen             & PKN & 132,046 & GPW & Koncern multienergetyczny i paliwowy \\
+    CEZ               & CEZ & 126,124 & Praga (BCPP), GPW & Energetyka tradycyjna i dystrybucja \\
+    PGE               & PGE & 36,225 & GPW & Energetyka tradycyjna i dystrybucja \\
+    Tauron            & TPE & 15,065 & GPW & Energetyka tradycyjna i dystrybucja \\
+    Enea              & ENA & 10,690 & GPW & Energetyka tradycyjna i dystrybucja \\
+    Polenergia        & PEP & 3,923 & GPW & Odnawialne źródła energii (wytwarzanie) \\
+    Kogeneracja       & KGN & 1,562 & GPW & Energetyka tradycyjna (ciepło i energia z kogeneracji) \\
+    Onde              & OND & 442 & GPW & OZE: wykonawstwo i technologie \\
+    Columbus Energy   & CLC & 139 & GPW & OZE: wykonawstwo i technologie (magazyny energii) \\
+    ML System         & MLS & 84 & GPW & OZE: wykonawstwo i technologie (fotowoltaika) \\
+    \bottomrule
+  \end{tabular}
+  \caption{Analizowane spółki.}
+  \label{tab:summary-companies}
+\end{table}
+
+\textbf{Metodologia.} W naszej pracy użyliśmy danych z Yahoo i Stooq. Pobraliśmy
+najszerszy zakres danych możliwy, wykorzystaliśmy \textbf{dzienne ceny
+zamknięcia} i ograniczyliśmy się do okresu 5 lat (dni 2025-12-01 -- 2026-11-30).
+Za stopę wolną od ryzyka stanowi rentowność 10-letnich obligacji skarbowych
+Polski. Wartość umownego portfela w analizie VaR wynosi 100\,000~PLN.
+
+Przy pracy nad raportem, zapisaliśmy dane do CSV, następnie załadowaliśmy do
+bazy danych DuckDB i analizowaliśmy całość przy użyciu zapytań SQL oraz kodu
+napisanego w języku \textit{Python}.
