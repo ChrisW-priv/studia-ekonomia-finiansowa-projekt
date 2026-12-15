@@ -7,10 +7,17 @@
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{longtable}
+\usepackage{array}
 \usepackage{amsmath}
+\usepackage{xcolor}
 \usepackage[hidelinks]{hyperref}
 
-\title{Ekonomia finansowa - projekt zaliczeniowy\\[0.5em]
+% Miejsca do uzupełnienia przez zespół (widoczne na czerwono w PDF – usunąć przed wysyłką).
+\newcommand{\uzupelnij}[1]{\textcolor{red}{\textbf{[DO UZUPEŁNIENIA: #1]}}}
+% Nazwa drugiego zdarzenia w event study (28.02.2026).
+\newcommand{\eventTwo}{\uzupelnij{nazwa zdarzenia z 28.02.2026}}
+
+\title{Ekonomia finansowa -- projekt zaliczeniowy\\[0.5em]
         {\large Analiza 10 wybranych spółek energetycznych}}
 
 \input{src/authors.tex}
@@ -19,13 +26,19 @@
 
 \begin{document}
 \maketitle
-{\small\input{src/summary.tex}}
-\newpage
+\vspace{-1.5em}
+\begin{center}
+  \small Kurs 2600-zrz1ef\_2026z, grupa ćwiczeniowa nr \textbf{\grupacw}
+\end{center}
 \tableofcontents
 \newpage
+{\small\input{src/summary.tex}}
+\newpage
 
+\input{src/markets.tex}
 \input{src/companies.tex}
 \input{src/analysis.tex}
 \input{src/conclusions.tex}
+\input{src/sources.tex}
 
 \end{document}

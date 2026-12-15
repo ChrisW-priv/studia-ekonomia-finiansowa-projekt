@@ -1,14 +1,50 @@
 \section{Analiza}
 
-Okres analizy: 5 lat, pełne miesiące, od 2021-12-01 do 2026-11-30 (włącznie). Stopy zwrotu
-są prostymi stopami zwrotu z cen zamknięcia. Ceny CEZ pochodzą ze stooq i są skorygowane
-o dywidendy.
+\subsection{Dane i ich kontrola}
+
+Okres analizy to 5 lat, pełne miesiące, od 2021-12-01 do 2026-11-30 włącznie (60 miesięcznych stóp zwrotu).
+Stopy zwrotu są prostymi stopami zwrotu z \textbf{kursów skorygowanych o dywidendy} (Yahoo Finance,
+\emph{Adjusted Close}). Dzięki temu są porównywalne z indeksem WIG, który uwzględnia dywidendy.
+Przed analizą sprawdziliśmy dane:
+\begin{itemize}
+  \item \textbf{Puste sesje w danych Yahoo.} W dniach 5--6.10.2026 dla wszystkich spółek z GPW Yahoo podaje
+        zerowy wolumen i cenę z poprzedniej sesji, choć WIG był wtedy notowany normalnie. Takie wiersze
+        (wolumen = 0) usunęliśmy. W przeciwnym razie sztuczne zerowe zwroty zaniżałyby zmienność i VaR, a cały
+        ruch z trzech dni trafiałby na jeden dzień.
+  \item \textbf{Columbus Energy:} od 5.05 do 1.06.2026 akcje nie były notowane (zerowy obrót, stała cena).
+        Te dni również usunęliśmy, więc zwrot z pierwszej sesji po wznowieniu obejmuje cały okres przerwy.
+  \item \textbf{ČEZ:} linia warszawska jest bardzo mało płynna (w ostatnim roku w 214 z 250 sesji obrót był
+        mniejszy niż 1000 akcji), więc jej kursy są nieaktualne. Dlatego korzystamy z notowań praskich
+        (CEZ.PR) przeliczonych na złote kursem EUR/PLN / EUR/CZK. Korektę o dywidendy liczymy sami na
+        podstawie wypłaconych dywidend.
+  \item \textbf{Splity i scalenia} są uwzględnione w kursach Yahoo. Nie znaleźliśmy innych braków danych
+        w okresie analizy.
+\end{itemize}
+Stopa wolna od ryzyka to 3-miesięczna stopa WIBOR (średnia miesięczna, OECD/FRED). Dla miesiąca $t$
+bierzemy wartość z miesiąca $t-1$, czyli stopę znaną na początku okresu inwestycji, podzieloną przez 12.
+Średnio w okresie analizy wynosiła ona 5,45\% rocznie.
 
 \subsection{Stopy zwrotu i ryzyko}
 
-Rysunek~\ref{fig:monthly} przedstawia miesięczne stopy zwrotu z ostatnich 5 lat (60 miesięcy),
-a rysunki~\ref{fig:prices1y} i~\ref{fig:daily1y} dzienne notowania i stopy zwrotu z ostatniego roku
+Tabela~\ref{tab:returns} zestawia stopy zwrotu z ostatniego roku i z 5 lat, a rysunek~\ref{fig:monthly}
+przedstawia miesięczne stopy zwrotu z ostatnich 5 lat (60 miesięcy). Na rysunkach~\ref{fig:prices1y}
+i~\ref{fig:daily1y} pokazujemy dzienne notowania i dzienne stopy zwrotu z ostatniego roku
 (2025-12-01 -- 2026-11-30).
+
+\begin{table}[ht]
+  \centering
+  \small
+  \input{tables/returns_summary.tex}
+  \caption{Stopy zwrotu (w \%, z dywidendami): skumulowana i zmienność roczna (z dziennych zwrotów) za ostatni
+  rok, średnia miesięczna, skumulowana i zmienność miesięczna za 5 lat. Kapitalizacja z 15.12.2026.}
+  \label{tab:returns}
+\end{table}
+
+W ostatnim roku najmocniej zyskały PGE (+64,8\%) i Kogeneracja (+60,7\%), a Orlen (+37,2\%) zyskał podobnie
+jak cały rynek (WIG +38,9\%). Columbus Energy stracił 56,5\%, a ML System 18,9\%. W ciągu 5 lat większość dużych
+grup energetycznych (Tauron +224\%, Kogeneracja +220\%, ČEZ +153\%, Enea +151\%, Orlen +136\%) zyskała więcej
+niż WIG (+129\%). Małe spółki OZE straciły większość wartości: ML System $-88\%$, Columbus $-85\%$, Onde $-48\%$.
+Każda spółka ma większą zmienność niż szeroki rynek, a najbardziej zmienne są Columbus Energy i ML System.
 
 \begin{figure}[p]
   \centering
@@ -20,7 +56,8 @@ a rysunki~\ref{fig:prices1y} i~\ref{fig:daily1y} dzienne notowania i stopy zwrot
 \begin{figure}[p]
   \centering
   \includegraphics[width=\textwidth,height=0.85\textheight,keepaspectratio]{figures/prices_1y.png}
-  \caption{Kursy zamknięcia z ostatniego roku. Czerwone punkty to trzy największe dzienne ruchy.}
+  \caption{Kursy zamknięcia z ostatniego roku (PLN, bez korekty o dywidendy). Czerwone punkty to trzy
+  największe dzienne ruchy.}
   \label{fig:prices1y}
 \end{figure}
 
@@ -31,135 +68,324 @@ a rysunki~\ref{fig:prices1y} i~\ref{fig:daily1y} dzienne notowania i stopy zwrot
   \label{fig:daily1y}
 \end{figure}
 
-\paragraph{Największe dzienne ruchy w ostatnim roku.}
-Tabela~\ref{tab:moves} zestawia trzy największe dzienne zmiany kursu każdej spółki wraz ze stopą
-zwrotu WIG i ropy Brent z tego samego dnia. Pozwala to odróżnić ruchy wspólne dla rynku od ruchów
-specyficznych dla spółki. Ruch ENA, PGE i TPE w dniu 2026-03-17 (od +10\% do +14\%) przy
-wzroście WIG o 2,2\% wskazuje na zdarzenie dotyczące całego sektora, a nie jednej spółki.
+\subsubsection{Zmiany notowań w ostatnim roku}
+\label{sec:moves}
+
+\paragraph{Ogólny obraz roku (rys.~\ref{fig:prices1y}).} 
+\begin{itemize}
+  \item \textbf{PGE:} do sierpnia kurs rósł powoli. Większość rocznego wzrostu przypadła na wrzesień
+        i październik 2026.
+  \item \textbf{Kogeneracja:} wzrost skupił się w ostatnim kwartale (z ok. 70 do 103~zł).
+  \item \textbf{Orlen:} rósł od stycznia do września (z ok. 92 do 160~zł) i oddał część zysków w listopadzie.
+  \item \textbf{Tauron, Enea, ML System:} zyskały na początku roku (szczyt w lutym--kwietniu), a potem
+        straciły.
+  \item \textbf{Columbus Energy:} spadał przez cały rok. Kurs załamał się po wznowieniu notowań w czerwcu,
+        a krótko odbił w sierpniu.
+\end{itemize}
+
+\paragraph{Największe dzienne ruchy.} Tabela~\ref{tab:moves} zestawia trzy największe dzienne zmiany kursu
+każdej spółki. Obok podajemy zmianę WIG, ropy Brent i gazu TTF w tym samym okresie oraz wolumen w stosunku
+do mediany z poprzednich 60 sesji. Pozwala to odróżnić ruchy wspólne dla rynku lub sektora od ruchów
+specyficznych dla spółki.
 
 \begin{table}[ht]
   \centering
-  \small
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
   \input{tables/top_moves.tex}
-  \caption{Największe dzienne ruchy kursu, ostatni rok.}
+
+  \smallskip
+  \parbox{0.95\textwidth}{\scriptsize $^a$ Wolumen w dniu ruchu podzielony przez medianę wolumenu z 60 poprzednich
+  sesji. WIG, Brent i TTF liczone za ten sam okres co zwrot spółki. „(3 sesje)'' -- zwrot obejmuje trzy sesje
+  GPW, bo w danych brakuje notowań z 5--6.10.2026.}
+  \caption{Największe dzienne ruchy kursu w ostatnim roku.}
   \label{tab:moves}
 \end{table}
 
-\paragraph{Wyjaśnienie zmian.} TODO: dla każdego dnia z tabeli~\ref{tab:moves} dopisać przyczynę
-(raporty, dywidendy, decyzje regulatora, zmiany cen energii).
+Ruchy można podzielić na cztery grupy.
+\begin{enumerate}
+  \item \textbf{Ruchy sektorowe (wspólne dla wielu spółek).}
+    \begin{itemize}
+      \item \textbf{17.03.2026:} Enea, PGE i Tauron wzrosły jednocześnie o 10--14\%, a WIG tylko o 2,2\%.
+            Ruch dotyczył całego sektora energetycznego. W ciągu kolejnych 5 sesji kursy tych spółek spadły
+            o 9--13\%. Przyczyna: \uzupelnij{informacja z 17.03.2026 dotycząca sektora (np. regulacja,
+            decyzja rządu, wydzielenie aktywów węglowych)}.
+      \item Kolejne duże ruchy PGE i Tauronu (20.03 i 30.03.2026) mieszczą się w okresie podwyższonej
+            zmienności po zdarzeniu z 28.02.2026 (rozdział~\ref{sec:event}).
+    \end{itemize}
+  \item \textbf{Ruchy rynkowe i surowcowe.}
+    \begin{itemize}
+      \item \textbf{3.03.2026:} Tauron ($-6{,}8\%$) i ML System ($-6{,}4\%$) spadły razem z całym rynkiem
+            (WIG $-4{,}2\%$), a gaz TTF podrożał o 22\%. To druga sesja po zdarzeniu z 28.02.2026.
+      \item \textbf{Orlen:}
+        \begin{itemize}
+          \item 15.06.2026 ($-7{,}4\%$): tego dnia ropa Brent potaniała o 4,8\%, a TTF o 9,1\%.
+                Jest to zgodne z dodatnią wrażliwością Orlenu na cenę ropy w modelu APT.
+          \item 8.01.2026: spadek o 7,1\% przy spadku WIG o 2\%.
+          \item 6.11.2026: spadek o 7,5\% przy spadku TTF o 5,6\%.
+          \item Wszystkie trzy dni miały wolumen bliski normalnemu, co wskazuje raczej na czynniki
+                rynkowe niż na informację o samej spółce.
+        \end{itemize}
+      \item \textbf{12.11.2026:} wzrost Enei (+7,8\%) zbiegł się ze wzrostem cen ropy (+4,7\%) i gazu (+8,9\%).
+    \end{itemize}
+  \item \textbf{Ruchy specyficzne dla spółki} (wolumen kilkanaście--kilkadziesiąt razy wyższy od mediany,
+        mała zmiana WIG).
+    \begin{itemize}
+      \item \textbf{ČEZ, 20.01.2026:} spadek o 11,4\% przy wolumenie 13 razy wyższym niż zwykle.
+            Spadek dotyczył tylko tej spółki (WIG bez zmian). \uzupelnij{przyczyna -- informacja dotycząca
+            ČEZ, np. plany państwa czeskiego wobec spółki}.
+      \item \textbf{Polenergia:}
+        \begin{itemize}
+          \item 16.06.2026: wzrost o 12,8\% przy wolumenie 41 razy wyższym niż zwykle.
+          \item Następnie kurs przez dwa miesiące utrzymywał się w wąskim przedziale ok. 60--62~zł.
+          \item 14.08.2026: spadek o 10,3\% przy wolumenie 16 razy wyższym niż zwykle.
+        \end{itemize}
+        Taki przebieg jest typowy dla wezwania do sprzedaży akcji: kurs trzyma się ceny wezwania, a po jego
+        rozliczeniu spada. \uzupelnij{potwierdzić w raportach ESPI Polenergii}.
+      \item \textbf{Columbus Energy:}
+        \begin{itemize}
+          \item 10--11.08.2026: wzrost łącznie o ok. 60\% przy wolumenie 25 i 66 razy wyższym niż zwykle.
+          \item 26.02.2026: wzrost o 17,6\% (wolumen 7 razy wyższy niż zwykle).
+          \item Po obu wzrostach kurs szybko wrócił do trendu spadkowego.
+        \end{itemize}
+        \uzupelnij{przyczyny -- komunikaty spółki, np. umowy dotyczące magazynów energii}.
+      \item \textbf{Kogeneracja, 24.09.2026:} wzrost o 6,9\% przy wolumenie 21 razy wyższym niż zwykle;
+            Onde, 21.07.2026: wzrost o 9,3\% przy wolumenie 9 razy wyższym niż zwykle.
+            \uzupelnij{przyczyny}.
+    \end{itemize}
+  \item \textbf{Artefakt danych.} Ruch ML System z 7.10.2026 (+11,4\%) obejmuje trzy sesje (2.10--7.10),
+        bo dane z 5--6.10 są puste. Nie jest więc zmianą jednodniową.
+\end{enumerate}
 
 \subsection{CAPM i APT}
 
 Model CAPM szacujemy na miesięcznych nadwyżkowych stopach zwrotu (60 obserwacji):
 $r_i - r_f = \alpha_i + \beta_i (r_{WIG} - r_f) + \varepsilon_i$. Portfelem rynkowym jest WIG, a stopą
-wolną od ryzyka rentowność 10-letnich obligacji skarbowych Polski (wartość na koniec miesiąca z dziennych notowań, stooq, podzielona przez 12).
+wolną od ryzyka WIBOR 3M. Oczekiwaną (wymaganą) roczną stopę zwrotu wyznaczamy z linii rynku papierów
+wartościowych (SML): $E(R_i) = r_f + \beta_i\,[E(R_{WIG}) - r_f]$. Przyjmujemy średnie z okresu:
+$r_f = 5{,}45\%$ i premię za ryzyko rynkowe WIG $= 12{,}77\%$ rocznie.
 
 \begin{table}[ht]
   \centering
+  \small
   \input{tables/capm.tex}
-  \caption{CAPM (rynek: WIG). Gwiazdki: istotność $*$ 10\%, $**$ 5\%, $***$ 1\%.}
+  \caption{CAPM (rynek: WIG, $n=60$ miesięcy). $E(R)$ -- oczekiwana stopa zwrotu z CAPM, $\bar R$ -- średnia
+  zrealizowana stopa zwrotu (×12). Gwiazdki: istotność $*$ 10\%, $**$ 5\%, $***$ 1\%.}
   \label{tab:capm}
 \end{table}
 
-Istotnie dodatnią betę na poziomie 1\% mają PKN (1,19), MLS (1,34), OND (1,30) i PGE (0,83); na poziomie 5\% TPE (0,81) i ENA (0,60), a na poziomie 10\% KGN (0,56).
-Dla CEZ, CLC i PEP beta jest statystycznie nieodróżnialna od zera. Siła wyjaśniająca modelu jest niska
-(najwyższe $R^2$: PKN 0,43, OND 0,30, MLS 0,20), więc większość zmienności ma charakter
-specyficzny dla spółki. Alfa jest istotna dla MLS (ujemna, około $-4{,}2\%$ miesięcznie, 5\%) i OND ($-2{,}4\%$, 10\%).
+\begin{itemize}
+  \item \textbf{Beta.} Istotnie dodatnią betę na poziomie 1\% mają ML System (1,33), Onde (1,31), Orlen (1,12)
+        i PGE (0,84). Na poziomie 5\% istotne są bety Tauronu (0,80) i Enei (0,59), a na poziomie 10\% beta
+        Kogeneracji (0,54). Bety ČEZ, Columbus Energy i Polenergii są statystycznie nieodróżnialne od zera.
+  \item \textbf{Dopasowanie.} Model słabo wyjaśnia zmiany kursów. Najwyższe $R^2$ mają Orlen (0,41), Onde
+        (0,30) i ML System (0,20), więc większość zmienności spółek nie zależy od rynku.
+  \item \textbf{Stopa wymagana a zrealizowana.} Według CAPM inwestor powinien wymagać od 4,6\% rocznie
+        (Polenergia) do 22,5\% (ML System).
+    \begin{itemize}
+      \item ČEZ, Enea, Kogeneracja i Tauron przyniosły znacznie więcej, niż wynika z ich bety
+            (21--33\% rocznie wobec 7--16\%). Ich alfy są jednak nieistotne statystycznie.
+      \item Małe spółki OZE o wysokiej becie (ML System, Onde, Columbus) przyniosły ujemne stopy zwrotu.
+            Alfa jest istotna tylko dla ML System ($-4{,}2\%$ miesięcznie, 5\%).
+    \end{itemize}
+\end{itemize}
 
 \begin{figure}[ht]
   \centering
   \includegraphics[width=0.7\textwidth]{figures/capm.png}
-  \caption{Beta a średnia nadwyżkowa stopa zwrotu.}
+  \caption{Beta a średnia nadwyżkowa stopa zwrotu na tle linii SML.}
+  \label{fig:capm}
 \end{figure}
 
-Model APT (wieloczynnikowy) szacujemy na tych samych danych. Czynniki: nadwyżkowa stopa zwrotu WIG,
-ropa Brent, gaz TTF, kurs EUR/PLN oraz miesięczna zmiana rentowności 10-letnich obligacji (w p.p.).
+Rysunek~\ref{fig:capm} pokazuje, że spółki nie układają się wzdłuż linii SML: zależność między betą a stopą
+zwrotu jest w tej próbie raczej ujemna. Dla 10 spółek i 5 lat nie jest to dowód przeciw CAPM. Wynika to z
+tego, że w tym okresie wyjątkowo dobrze radziły sobie spółki energetyczne o niskiej becie, a słabo małe
+spółki OZE o wysokiej becie.
+
+Model APT (wieloczynnikowy) szacujemy na tych samych danych miesięcznych. Czynniki to: nadwyżkowa stopa
+zwrotu WIG, stopa zwrotu ropy Brent, gazu TTF, kursu EUR/PLN oraz miesięczna zmiana rentowności 10-letnich
+obligacji (w p.p.). Współliniowość czynników jest niska (VIF od 1,3 do 1,9).
 
 \begin{table}[ht]
   \centering
   \small
   \input{tables/apt.tex}
-  \caption{APT: współczynniki czynników. Gwiazdki jak w tabeli~\ref{tab:capm}.}
+  \caption{APT: współczynniki wrażliwości na czynniki, skorygowane $R^2$ i $p$-value testu F istotności modelu.
+  Gwiazdki jak w tabeli~\ref{tab:capm}.}
   \label{tab:apt}
 \end{table}
 
-Dodatkowe czynniki poprawiają dopasowanie głównie dla PKN ($R^2_{adj}$ 0,55, istotny wpływ Brent: $+0{,}28$ na poziomie 1\%),
-OND (0,31) i MLS (0,23). Gaz TTF jest istotny tylko dla MLS (5\%), a zmiana rentowności jest istotna dla ENA
-(ujemny znak, 5\%) i OND (10\%). Dla pozostałych spółek model jako całość nie jest istotny
-(test F, $p<0{,}05$ dla MLS, OND, PKN, PGE i ENA), co przy 60 obserwacjach i 6 parametrach nie dziwi.
+\begin{itemize}
+  \item \textbf{Istotność modeli.} Model jako całość jest istotny na poziomie 5\% (test F) dla Orlenu, Onde,
+        ML System, PGE i Enei. Dla pozostałych pięciu spółek nie jest istotny.
+  \item \textbf{Czynniki:}
+    \begin{itemize}
+      \item \textbf{Ropa Brent} ma istotnie dodatni wpływ na Orlen (0,25, 1\%), Eneę (0,27, 5\%) i PGE
+            (0,23, 10\%). Orlen to rafiner, a ceny energii w Polsce są powiązane z cenami surowców.
+      \item \textbf{Gaz TTF} jest istotny tylko dla ML System (5\%).
+      \item \textbf{Wzrost rentowności obligacji} obniża stopy zwrotu Enei (5\%) i Onde (10\%). Spółki
+            kapitałochłonne i zadłużone tracą, gdy rosną stopy procentowe.
+      \item \textbf{EUR/PLN} nie jest istotny dla żadnej spółki. Współczynniki są duże, ale bardzo niepewne.
+    \end{itemize}
+  \item \textbf{Dopasowanie.} Dodatkowe czynniki poprawiają dopasowanie głównie dla Orlenu ($R^2_{adj}$ 0,52
+        wobec $R^2$ 0,41 w CAPM). Przy 60 obserwacjach i 6 parametrach model ma jednak małą moc.
+\end{itemize}
 
-\paragraph{Ograniczenia.} Stopa wolna od ryzyka to rentowność z ostatniego dnia miesiąca (dane dzienne ze stooq, zamiast wcześniejszej serii miesięcznej OECD). Czynniki APT wybrano na podstawie dostępności danych, nie testów.
+\paragraph{Ograniczenia.} Model APT jest tu modelem czynnikowym szeregu czasowego. Wyznaczamy
+wrażliwości na czynniki, ale nie szacujemy premii za ryzyko czynników (np. drugim krokiem Famy-MacBetha),
+bo przy 10 spółkach nie byłoby to wiarygodne. Czynniki są zwykłymi stopami zmian, a nie niespodziewanymi
+zmianami (innowacjami). Wybraliśmy je na podstawie znaczenia ekonomicznego dla sektora i dostępności danych.
+Ceny ropy i gazu to notowania kontraktów terminowych z najbliższym terminem, więc mogą zawierać skoki przy
+zmianie kontraktu.
 
 \subsection{VaR 95\% i 99\%}
 
-Value at Risk liczymy dla portfela umownego o wartości 100\,000~PLN, inwestowanego w jedną spółkę,
-na horyzoncie jednego dnia. Metoda historyczna to kwantyl empirycznego rozkładu dziennych stóp
-zwrotu; parametryczna zakłada rozkład normalny. Tabele pokazują wyniki dla 5 lat i dla ostatniego roku.
+Value at Risk liczymy dla portfela umownego o wartości 100\,000~PLN, zainwestowanego w jedną spółkę, na
+horyzoncie jednego dnia.
+\begin{itemize}
+  \item \textbf{Metoda historyczna} to kwantyl empirycznego rozkładu dziennych stóp zwrotu.
+  \item \textbf{Metoda parametryczna} zakłada rozkład normalny.
+  \item \textbf{Expected Shortfall (ES)}, czyli średnią stratę w 5\% najgorszych dni, podajemy dodatkowo.
+  \item \textbf{Weryfikacja.} Sprawdzamy, czy parametryczny VaR 99\% jest przekraczany tak często, jak
+        powinien (oczekiwane 1\% dni, test Kupca).
+\end{itemize}
+Tabele pokazują wyniki dla 5 lat i dla ostatniego roku.
 
 \begin{table}[ht]
   \centering
+  \footnotesize
   \input{tables/var_5y.tex}
-  \caption{VaR 1-dniowy (PLN), portfel 100\,000, dane z 5 lat.}
+  \caption{VaR i ES 1-dniowy (PLN), portfel 100\,000, dane z 5 lat. „kurt.'' -- nadwyżkowa kurtoza dziennych
+  zwrotów; „przekr.'' -- liczba dni ze stratą większą niż parametryczny VaR 99\% (oczekiwane ok. 12,5);
+  $p$ Kupca -- test zgodności liczby przekroczeń z 1\%.}
+  \label{tab:var5}
 \end{table}
 
 \begin{table}[ht]
   \centering
+  \footnotesize
   \input{tables/var_1y.tex}
-  \caption{VaR 1-dniowy (PLN), portfel 100\,000, dane z ostatniego roku.}
+  \caption{VaR i ES 1-dniowy (PLN), portfel 100\,000, dane z ostatniego roku (oczekiwane przekroczenia ok. 2,5).}
+  \label{tab:var1}
 \end{table}
 
-Najniższe ryzyko ma CEZ (około 3\,100~PLN przy 95\%), najwyższe CLC (5\,500--7\,300~PLN).
-Przy poziomie 99\% VaR parametryczny bywa niższy od historycznego (np. PKN: 4\,780 wobec 5\,931),
-co wskazuje na grubsze ogony rozkładu zwrotów niż w modelu normalnym.
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.85\textwidth]{figures/var_5y.png}
+  \caption{VaR 1-dniowy, portfel 100\,000~PLN, dane z 5 lat.}
+  \label{fig:var}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Ranking ryzyka.} Najniższe ryzyko ma ČEZ: VaR 95\% wynosi 2\,126~PLN (5 lat) i 1\,983~PLN
+        (ostatni rok). Najwyższe ma Columbus Energy: 5\,556--7\,370~PLN w 5 lat. Przy 95\% jednodniowa strata
+        większości spółek nie przekracza 3--4,5\% wartości portfela.
+  \item \textbf{Grube ogony.} Wszystkie spółki mają dodatnią nadwyżkową kurtozę: od 1,8 (Orlen) do 16,7
+        (ML System). Rozkład zwrotów ma więc grubsze ogony niż rozkład normalny.
+  \item \textbf{VaR 99\% i test Kupca.}
+    \begin{itemize}
+      \item Dla większości spółek, najwyraźniej dla ČEZ, Orlenu, PGE i Tauronu, historyczny VaR 99\% jest wyższy od parametrycznego
+            (np. Orlen: 5\,470 wobec 4\,673~PLN).
+      \item Test Kupca odrzuca parametryczny VaR 99\% dla ČEZ (23 przekroczenia, $p=0{,}008$) i Orlenu
+            (21, $p=0{,}027$), więc model normalny zaniża ryzyko skrajnych strat.
+      \item Dla małych spółek (Columbus, ML System) jest odwrotnie: parametryczny VaR jest wyższy od
+            historycznego. Bardzo duża wariancja tych spółek, wynikająca z pojedynczych skoków kursu,
+            zawyża VaR parametryczny.
+    \end{itemize}
+  \item \textbf{ES.} Expected Shortfall 95\% jest o 30--75\% wyższy od VaR 95\%. Średnia strata w
+        najgorszych dniach jest więc dużo większa, niż sugeruje sam VaR.
+\end{itemize}
 
 \subsection{Relacje spółek z czynnikami rynkowymi}
 
-Dla każdej spółki liczymy korelację jej stóp zwrotu z: indeksem WIG i WIG20, ropą Brent, gazem TTF,
-kursem EUR/PLN oraz miesięczną zmianą rentowności 10-letnich obligacji. Korelację dzienną liczymy
-na notowaniach z ostatniego roku (wspólne daty), a miesięczną na 60 miesiącach. Dla korelacji
-miesięcznych podajemy istotność $p$ (test $t$). Przy 60 obserwacjach błąd standardowy korelacji wynosi
-ok. 0,13, więc wartości poniżej ok. 0,25 nie są odróżnialne od zera.
+Dla każdej spółki liczymy korelację jej dziennych stóp zwrotu z \textbf{ostatniego roku} (2025-12-01 --
+2026-11-30, wspólne daty notowań) z indeksami WIG i WIG20, ropą Brent, gazem TTF, kursem EUR/PLN oraz
+dzienną zmianą rentowności 10-letnich obligacji (tabela~\ref{tab:corr}). Istotność badamy testem $t$.
+Przy ok. 240 obserwacjach błąd standardowy korelacji wynosi ok. 0,065, więc istotne na poziomie 5\% są
+wartości powyżej ok. 0,13. Ropa i gaz są notowane dłużej niż GPW, co może obniżać ich dzienne korelacje.
 
-\input{tables/relations_pairs.tex}
+\begin{table}[ht]
+  \centering
+  \small
+  \input{tables/relations_pairs.tex}
+  \caption{Korelacje dziennych stóp zwrotu spółek z czynnikami rynkowymi, ostatni rok. $\Delta$ rent. 10Y --
+  dzienna zmiana rentowności 10-letnich obligacji (p.p.). Gwiazdki jak w tabeli~\ref{tab:capm}.}
+  \label{tab:corr}
+\end{table}
 
-Najsilniejszym czynnikiem jest rynek akcji. Korelacja miesięczna z WIG jest wysoka dla PKN ($0{,}66$),
-OND ($0{,}54$) i MLS ($0{,}45$), umiarkowana dla PGE ($0{,}39$) i TPE ($0{,}33$), a niska lub nieistotna
-dla PEP, CEZ i CLC. Ropa Brent jest istotnie skorelowana tylko z PKN ($0{,}37$, $p<0{,}01$). Gaz TTF
-nie jest istotnie skorelowany z żadną spółką, mimo wyraźnego skoku ceny 2 marca 2026 roku. Zmiana
-rentowności obligacji ma ujemną korelację z OND, MLS, ENA, CLC i (słabiej) PGE: spółki te tracą, gdy
-rentowności rosną.
+\begin{itemize}
+  \item \textbf{Rynek akcji} jest najsilniejszym czynnikiem. Korelacja z WIG jest:
+    \begin{itemize}
+      \item najwyższa dla Tauronu ($0{,}49$), Enei i PGE (po $0{,}45$) oraz Kogeneracji i Orlenu (po $0{,}36$;
+            Orlen jest silniej związany z WIG20: $0{,}40$);
+      \item niższa dla Onde ($0{,}28$), ČEZ i ML System (po $0{,}22$);
+      \item nieistotna na poziomie 5\% dla Columbus Energy i Polenergii ($0{,}11$).
+    \end{itemize}
+  \item \textbf{Ropa Brent i gaz TTF} są wyraźnie dodatnio skorelowane tylko z Orlenem ($0{,}32$ i $0{,}30$).
+        Dla kilku spółek (Kogeneracja, Onde, Tauron, ML System) korelacje z surowcami są słabo ujemne
+        ($-0{,}12$ do $-0{,}16$): droższe paliwa oznaczają dla nich wyższe koszty.
+  \item \textbf{EUR/PLN} nie jest istotnie skorelowany z żadną spółką.
+  \item \textbf{Zmiana rentowności obligacji} jest ujemnie skorelowana ze stopami zwrotu krajowych grup
+        energetycznych (Kogeneracja $-0{,}25$, Tauron $-0{,}23$, PGE $-0{,}21$, Enea $-0{,}20$) i Onde.
+        Spółki kapitałochłonne i zadłużone tracą, gdy rosną stopy procentowe. Wyjątkiem jest Orlen
+        (dodatnia korelacja $0{,}15$), u którego wzrost rentowności zbiega się ze wzrostem cen ropy.
+\end{itemize}
 
-\paragraph{Spółki tradycyjne a OZE.} Pytanie badawcze: czy spółki gazowo-elektryczne (PKN, CEZ, PGE, TPE,
-ENA, KGN) są silniej skorelowane z rynkiem i czynnikami makro niż mniejsze spółki OZE (PEP, OND, MLS, CLC)?
-Tabela~\ref{tab:groups} porównuje średnie korelacje miesięczne obu grup (test Welcha).
+\paragraph{Spółki tradycyjne a OZE.} Pytanie badawcze: czy tradycyjne spółki energetyczne i paliwowe (Orlen,
+ČEZ, PGE, Tauron, Enea, Kogeneracja) są silniej skorelowane z rynkiem i czynnikami makro niż mniejsze spółki
+OZE (Polenergia, Onde, ML System, Columbus Energy)? Tabela~\ref{tab:groups} porównuje średnie korelacje
+obu grup z tabeli~\ref{tab:corr} (test Welcha).
 
 \begin{table}[ht]
   \centering
   \input{tables/relations_groups.tex}
-  \caption{Średnie korelacje miesięczne: spółki tradycyjne (6) i OZE/mniejsze (4). Różnica = tradycyjne minus OZE.}
+  \caption{Średnie korelacje dzienne (ostatni rok): spółki tradycyjne (6) i OZE (4). Różnica = tradycyjne minus OZE.}
   \label{tab:groups}
 \end{table}
 
-W danych nie ma istotnej różnicy między grupami. Korelacja z WIG jest podobna ($0{,}33$ wobec $0{,}29$,
-$p=0{,}78$), a z ropą Brent różnica wynosi $0{,}15$ przy $p=0{,}11$. Jedyny wynik na granicy istotności to
-gaz TTF: spółki OZE są z nim słabo, ale dodatnio skorelowane ($0{,}12$), a spółki tradycyjne prawie wcale
-($0{,}02$; $p=0{,}06$). Test ma niską moc (6 i 4 spółki), więc brak różnicy nie dowodzi, że jej nie ma.
-Hipoteza o silniejszej korelacji spółek gazowo-elektrycznych nie znajduje w danych potwierdzenia.
+\begin{itemize}
+  \item \textbf{Rynek.} Spółki tradycyjne są istotnie silniej skorelowane z rynkiem: średnia korelacja
+        z WIG wynosi $0{,}39$ wobec $0{,}18$ dla spółek OZE ($p=0{,}008$), a z WIG20 $0{,}38$ wobec
+        $0{,}17$ ($p=0{,}006$).
+  \item \textbf{Czynniki makro.} Dla ropy, gazu, kursu EUR/PLN i zmiany rentowności różnice między grupami
+        są małe i nieistotne.
+  \item \textbf{Ograniczenia testu.} Test ma charakter orientacyjny. Porównuje 6 i 4 współczynniki korelacji,
+        które nie są niezależnymi obserwacjami, a przy tak małych grupach ma niską moc.
+  \item \textbf{Uwaga o podziale.} Podział na grupy łączy kryterium sektora z wielkością spółek: grupa OZE
+        to spółki mniejsze i mniej płynne, a mała płynność sama obniża dzienne korelacje z rynkiem.
+  \item \textbf{Wniosek.} Hipoteza o silniejszym powiązaniu spółek tradycyjnych potwierdza się dla rynku
+        akcji, ale nie dla czynników makro.
+\end{itemize}
 
 \subsection{Event study}
+\label{sec:event}
 
-Analizę zdarzeniową przeprowadzamy dla dwóch zdarzeń: inwazji Rosji na Ukrainę (24.02.2022, czwartek)
-i zdarzenia z 28.02.2026 (sobota). Ponieważ 28.02.2026 była sobota, pierwszą sesją po zdarzeniu jest
-poniedziałek 2.03.2026, i to ona jest dniem t0. Model rynkowy: $R_i = a_i + b_i R_{WIG}$, estymowany na oknie
-$[-250;-31]$ sesji przed t0. Anormalna stopa zwrotu $AR_{it} = R_{it} - (\hat a_i + \hat b_i R_{WIG,t})$, a skumulowana
-$CAR$ to suma AR w oknie. Istotność testujemy testem $t$ z odchyleniem resztowym (gwiazdki jak w tabeli~\ref{tab:capm}).
-OND ma krótszą historię (od 2021), więc jego okno estymacji dla 2022 roku jest krótsze (121 sesji).
+Analizę zdarzeniową przeprowadzamy dla dwóch zdarzeń:
+\begin{itemize}
+  \item \textbf{inwazja Rosji na Ukrainę}, 24.02.2022 (czwartek);
+  \item \textbf{\eventTwo}, 28.02.2026 (sobota). Pierwszą sesją po zdarzeniu był poniedziałek 2.03.2026
+        i ten dzień przyjmujemy jako t0.
+\end{itemize}
+
+\paragraph{Metoda.}
+\begin{itemize}
+  \item \textbf{Model rynkowy:} $R_i = a_i + b_i R_{WIG}$, estymowany na oknie $[-250;-31]$ sesji przed t0.
+        Onde ma krótszą historię (od 2021 roku), więc jego okno estymacji dla 2022 roku obejmuje tylko
+        121 sesji.
+  \item \textbf{Anormalna stopa zwrotu:} $AR_{it} = R_{it} - (\hat a_i + \hat b_i R_{WIG,t})$.
+  \item \textbf{Skumulowana anormalna stopa zwrotu:} $CAR$ to suma AR w oknie. Okno $[-5;-1]$ służy do
+        sprawdzenia, czy informacja nie dotarła do rynku przed zdarzeniem.
+  \item \textbf{Istotność dla spółek:} test $t$ z odchyleniem resztowym.
+  \item \textbf{Średnia reakcja (CAAR) dla 10 spółek:} test Boehmera--Musumeciego--Poulsena (BMP) na
+        standaryzowanych CAR. Test ten jest odporny na wzrost zmienności w okresie zdarzenia.
+\end{itemize}
 
 \begin{table}[ht]
   \centering
   \small
   \input{tables/event_1.tex}
-  \caption{Inwazja Rosji na Ukrainę, 24.02.2022 (t0). WIG w dniu t0: $-10{,}7\%$. CAR w \%.}
+  \caption{Inwazja Rosji na Ukrainę, 24.02.2022 (t0). WIG w dniu t0: $-10{,}7\%$. AR i CAR w \%. Ostatni wiersz:
+  CAAR (średnia 10 spółek) z testem BMP.}
   \label{tab:ev2022}
 \end{table}
 
@@ -167,20 +393,54 @@ OND ma krótszą historię (od 2021), więc jego okno estymacji dla 2022 roku je
   \centering
   \small
   \input{tables/event_2.tex}
-  \caption{Zdarzenie z 28.02.2026 (t0 = 2.03.2026). WIG w dniu t0: $-1{,}1\%$. CAR w \%.}
+  \caption{\eventTwo{} (28.02.2026, t0 = 2.03.2026). WIG w dniu t0: $-1{,}1\%$. AR i CAR w \%. Ostatni wiersz:
+  CAAR z testem BMP.}
   \label{tab:ev2026}
 \end{table}
 
-\paragraph{Zdarzenie 2022.} Reakcja była wyraźnie dodatnia dla spółek energetyczno-gazowych, mimo spadku WIG
-o ok. 11\% w dniu t0. Najsilniej zareagowały ENA, PGE, TPE i PKN: w oknie $[0;+5]$ CAR wynosił odpowiednio
-$+19{,}9$, $+33{,}1$, $+22{,}3$ i $+18{,}4\%$, wszystkie istotne na poziomie 5\%. Istotne były też KGN ($+8{,}2\%$)
-i, w oknie $[-1;+1]$, PEP i MLS. Mediana CAR$[0;+5]$ dla wszystkich dziesięciu spółek wynosi $+6{,}0\%$.
-MLS był jedynym istotnie ujemnym sygnałem w dniu t0 ($AR=-14{,}1\%$), ale już w oknie $[0;+10]$ odbił.
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.8\textwidth]{figures/event_caar.png}
+  \caption{Skumulowana średnia anormalna stopa zwrotu (CAAR) 10 spółek wokół obu zdarzeń.}
+  \label{fig:caar}
+\end{figure}
 
-\paragraph{Zdarzenie 2026.} Reakcja była słabsza i mniej jednoznaczna. W dniu t0 istotnie dodatnie były tylko
-CEZ ($AR=+5{,}0\%$) i PKN ($+5{,}8\%$), a zestawienie CAR$[0;+5]$ pokazuje, że średnio spółki traciły
-($-2{,}1\%$, mediana $-3{,}2\%$). Istotne ujemne reakcje miały TPE ($-13{,}2\%$ w oknie $[0;+5]$, $-22{,}2\%$ w $[0;+10]$)
-i PGE w oknie $[0;+10]$ ($-12{,}1\%$, na granicy istotności). Dodatnio na $[0;+10]$ zareagował PKN ($+14{,}9\%$).
+\paragraph{Zdarzenie 2022.}
+\begin{itemize}
+  \item \textbf{Kierunek reakcji.} Reakcja była wyraźnie dodatnia dla polskich spółek energetycznych
+        i Orlenu, mimo spadku WIG o 10,7\% w dniu t0 (TTF wzrósł tego dnia o 51\%).
+  \item \textbf{Najsilniejsze reakcje.} W oknie $[0;+5]$ CAR wyniósł:
+        PGE $+33{,}1\%$, Tauron $+22{,}3\%$, Enea $+19{,}9\%$, Orlen $+18{,}3\%$ (wszystkie istotne na
+        poziomie 1\%) i Kogeneracja $+8{,}2\%$ (5\%).
+  \item \textbf{Średnia reakcja.} CAAR wynosi $+9{,}5\%$ w oknie $[0;+5]$ i $+12{,}4\%$ w oknie $[0;+10]$
+        (test BMP, 5\%). Dodatni CAR w $[0;+5]$ miało jednak tylko 6 z 10 spółek, więc średnią podnoszą
+        głównie cztery duże spółki.
+  \item \textbf{Pozostałe spółki.} ČEZ (notowania praskie) nie miał istotnej reakcji w oknie $[0;+5]$.
+        ML System był jedynym istotnie ujemnym sygnałem w dniu t0 ($AR=-14{,}1\%$); jego spadek zaczął się
+        już przed zdarzeniem (CAR$[-5;-1] = -13{,}6\%$).
+  \item \textbf{Ostrzeżenia.} Część dodatniego AR spółek o niskiej becie jest mechaniczna: przy spadku rynku
+        o 10,7\% model rynkowy przewiduje dla nich mniejszy spadek, niż wynikałby z samego rynku. Ponadto
+        w tym okresie trwały prace nad wydzieleniem aktywów węglowych z grup energetycznych (NABE), co mogło
+        wpływać na kursy PGE, Tauronu i Enei niezależnie od wojny.
+\end{itemize}
+
+\paragraph{Zdarzenie 2026.}
+\begin{itemize}
+  \item \textbf{Ceny surowców.} W dniu t0 gaz TTF podrożał o 39\%, a ropa Brent o 7,3\%. Następnego dnia
+        TTF wzrósł o kolejne 22\%, a WIG spadł o 4,2\%.
+  \item \textbf{Średnia reakcja.} Reakcja spółek była słabsza i mniej jednoznaczna niż w 2022 roku. CAAR
+        jest ujemny, ale nieistotny w żadnym oknie (w $[0;+5]$: $-2{,}2\%$, mediana $-3{,}2\%$, $p=0{,}69$).
+  \item \textbf{Reakcja w dniu t0.} Istotnie dodatnio zareagowały ČEZ ($AR=+3{,}9\%$) i Orlen ($+5{,}8\%$).
+  \item \textbf{Reakcje w oknach po zdarzeniu:}
+    \begin{itemize}
+      \item istotnie dodatnio: Orlen (CAR $+14{,}5\%$; w $[0;+5]$ $+6{,}9\%$) i, na granicy istotności,
+            Polenergia ($+7{,}2\%$ w $[0;+5]$);
+      \item istotnie ujemnie: Tauron ($-13{,}1\%$ w $[0;+5]$, $-22{,}2\%$ w $[0;+10]$) oraz, na poziomie
+            10\%, PGE ($-8{,}9\%$ i $-12{,}0\%$) i Enea ($-12{,}3\%$ w $[0;+10]$).
+    \end{itemize}
+  \item \textbf{Okno przed zdarzeniem.} Istotny CAR$[-5;-1]$ Columbus Energy ($+20{,}2\%$) wynika z
+        niezależnego wzrostu kursu 26.02.2026 (tabela~\ref{tab:moves}), a nie z reakcji na zdarzenie.
+\end{itemize}
 
 \begin{table}[ht]
   \centering
@@ -190,18 +450,27 @@ i PGE w oknie $[0;+10]$ ($-12{,}1\%$, na granicy istotności). Dodatnio na $[0;+
   \label{tab:evcomp}
 \end{table}
 
-\paragraph{Porównanie.} Reakcje na oba zdarzenia są ujemnie skorelowane (korelacja rang CAR$[0;+5]$: $-0{,}56$).
-Spółki, które zyskały w 2022 roku (ENA, PGE, TPE, KGN), w 2026 roku straciły. Wyjątkiem jest PKN, który
-zyskał w obu przypadkach ($+18{,}4\%$ i $+7{,}1\%$ w oknie $[0;+5]$). Ta spółka jest najbardziej powiązana z ropa
-(rafinerie), co jest zgodne z tezą, że wojna w 2026 roku miała głównie kanał naftowy. Jednak TTF wzrsło
-o 39\% w dniu t0 (wobec 7\% dla Brenta), a energetyka wytwórcza (PGE, TPE, ENA) nie zareagowała dodatnio, więc kanał gazowy
-nie wyjaśnia tego ruchu w sposób oczywisty.
+\paragraph{Porównanie.}
+\begin{itemize}
+  \item \textbf{Kierunek reakcji.} Reakcje na oba zdarzenia są ujemnie skorelowane: korelacja rang Spearmana
+        CAR$[0;+5]$ wynosi $-0{,}60$, ale przy 10 spółkach jest nieistotna na poziomie 5\% ($p=0{,}067$).
+  \item \textbf{Spółki z odwróconą reakcją.} Polskie grupy energetyczne, które zyskały w 2022 roku (Enea,
+        PGE, Tauron, Kogeneracja), w 2026 roku straciły.
+  \item \textbf{Spółki z reakcją dodatnią w obu przypadkach.} Orlen ($+18{,}3\%$ i $+6{,}9\%$), Polenergia
+        ($+3{,}9\%$ i $+7{,}2\%$) i -- słabo -- ČEZ w 2026 roku. Orlen jest spółką najbardziej powiązaną z
+        ropą (rafinerie, wydobycie), co jest zgodne z kanałem surowcowym.
+  \item \textbf{Kanał gazowy.} Mimo dużego skoku cen gazu w 2026 roku polskie spółki wytwórcze (PGE,
+        Tauron, Enea) nie zareagowały dodatnio, więc kanał gazowy nie tłumaczy ich zachowania.
+\end{itemize}
 
-Ograniczenia: dwa zdarzenia to dwie próby, bez statystycznej weryfikacji różnicy między nimi. W 2022 roku
-ruch rynkowy był duży i całościowy, co utrudnia izolowanie efektu specółkowego. Testy t zakładają normalność
-i brak autokorelacji, a przy dziesięciu spółkach część istotności może być przypadkowa.
+\paragraph{Ograniczenia.} Dwa zdarzenia to tylko dwie obserwacje, a różnicy między nimi nie da się zweryfikować
+statystycznie. W 2022 roku ruch rynku był bardzo duży i obejmował cały rynek, co utrudnia oddzielenie efektu
+dotyczącego poszczególnych spółek. Wszystkie spółki mają tę samą datę zdarzenia, więc ich AR są ze sobą
+skorelowane. Test BMP częściowo to uwzględnia, ale testy dla pojedynczych spółek zakładają normalność
+i brak autokorelacji. Przy 10 spółkach i 5 oknach część istotnych wyników może być przypadkowa.
 
 \subsection{ESG}
+\label{sec:esg}
 Sprawdzamy, czy spółki mają oceny ESG od zewnętrznych agencji i czy te oceny zmieniały się w ostatnich latach. Uwzględniamy pięć źródeł, które publikują wyniki bezpłatnie lub które spółki same ujawniają:
 
 \begin{itemize}
@@ -241,11 +510,28 @@ Oceny różnych agencji nie są ze sobą porównywalne. Mierzą co innego (MSCI 
 
 \textbf{Orlen} wyraźnie poprawił oceny w latach 2024–2025. W lutym 2024 roku MSCI podniosło ocenę z BBB do A, głównie za filary środowiskowy i społeczny. Ma to bezpośrednie znaczenie finansowe, bo oprocentowanie 10-letnich obligacji ESG Orlenu z 2021 roku (1 mld zł) zależy od ratingu MSCI. W CDP (klimat) spółka awansowała z D do B (luty 2025). W Sustainalytics Orlen we wrześniu 2020 roku przeszedł z kategorii wysokiego do średniego ryzyka (28,1 pkt).
 
-\textbf{Polenergia} ma najniższe ryzyko ESG w Sustainalytics wśród polskich spółek z próby: wynik spadł z 18,6 pkt (2023) do 17,7 pkt, co oznacza kategorię niskiego ryzyka. Spółka ma cele klimatyczne zatwierdzone przez SBTi, otrzymała brązowy medal EcoVadis, a w CDP zadebiutowała z oceną C. Dobra ocena ESG pomogła w emisji zielonych obligacji na 750 mln zł na projekty Baltic 2 i 3.
+\textbf{Polenergia} ma najniższe ryzyko ESG w Sustainalytics wśród polskich spółek z próby: wynik spadł z 18,6 pkt (2023) do 17,7 pkt, co oznacza kategorię niskiego ryzyka. Spółka ma cele klimatyczne zatwierdzone przez SBTi, otrzymała brązowy medal EcoVadis, a w CDP zadebiutowała z oceną C. Dobra ocena ESG pomogła w emisji zielonych obligacji na 750 mln zł na projekty Bałtyk 2 i Bałtyk 3.
 
 \paragraph{Grupy węglowe.} \textbf{Tauron}, \textbf{PGE} i \textbf{Enea} mają duże aktywa węglowe, co obniża ich oceny ESG. Tauron i PGE są w Sustainalytics w kategorii wysokiego ryzyka, ale poprawiają oceny w CDP. \textbf{Tauron} ma 46/100 w S\&P Global (październik 2026), 37,9 pkt w Sustainalytics (grudzień 2025) oraz ocenę B w CDP za klimat i wodę (listopad 2026), wobec D za klimat i C za wodę w 2022 roku. \textbf{PGE} podniosła ocenę CDP za klimat z C (2022) do B (2023), a wynik Sustainalytics (38,6 pkt w maju 2023) oznacza nadal wysokie ryzyko; w 2023 roku PGE podpisała dwie umowy kredytowe powiązane z ratingiem ESG. \textbf{Enea} łączy wytwarzanie energii z węgla z wydobyciem węgla przez LW Bogdanka; nie znaleźliśmy publicznie dostępnej, aktualnej oceny Sustainalytics dla tej spółki. W MSCI Tauron ma ocenę BBB, a PGE i Enea BB (stan na maj 2024).
 
 \paragraph{Mniejsze spółki.} \textbf{Kogeneracja}, \textbf{Onde}, \textbf{Columbus Energy} i \textbf{ML System} nie mają ocen MSCI, Sustainalytics, CDP ani S\&P Global. Dla trzech pierwszych dostępna jest ocena Notorii: Kogeneracja ma B, Onde A, a Columbus Energy ma E, co oznacza, że w tej metodyce jego akcje nie są uznawane za uwzględniające czynniki zrównoważonego rozwoju. ML System nie ma żadnej oceny ESG.
 
-\paragraph{Podsumowanie ESG.} W ostatnich latach oceny ESG większości spółek się poprawiały (ČEZ, Orlen, Polenergia, Tauron, PGE); w żadnej spółce nie znaleźliśmy udokumentowanego pogorszenia. Poprawa wynika w dużej mierze z lepszego raportowania (CDP, wymogi dyrektywy CSRD od 2024 roku), a nie tylko ze zmiany profilu działalności. W naszej próbie oceny ESG nie tłumaczą stóp zwrotu: ČEZ z najlepszymi ocenami zyskał w ostatnim roku 13,8\%, a Kogeneracja bez ocen międzynarodowych 60,7\%, Enea z oceną MSCI BB zyskała 137,5\% w 5 lat (tabela~\ref{tab:returns}).
+\paragraph{Podsumowanie ESG.}
+\begin{itemize}
+  \item \textbf{Kierunek zmian.} Dla spółek, dla których mamy więcej niż jedną obserwację (ČEZ, Orlen,
+        Polenergia, Tauron i PGE w CDP), oceny w ostatnich latach się poprawiały. Nie znaleźliśmy
+        udokumentowanego pogorszenia.
+  \item \textbf{Braki danych.} Dla Enei, Kogeneracji, Onde i Columbus Energy oraz dla ocen MSCI Tauronu i PGE
+        mamy tylko jedną obserwację, więc nie możemy ocenić zmian w czasie. Część ocen jest też nieaktualna
+        (Sustainalytics: Orlen z 2020 roku, PGE z 2023 roku; MSCI: maj 2024).
+  \item \textbf{Możliwa przyczyna poprawy.} Część poprawy może wynikać z lepszego raportowania (CDP ocenia
+        głównie ujawnienia, od 2024 roku obowiązuje dyrektywa CSRD), a nie tylko ze zmiany profilu
+        działalności. Na podstawie dostępnych danych nie da się tego jednak rozstrzygnąć.
+  \item \textbf{ESG a stopy zwrotu.} W naszej próbie oceny ESG nie tłumaczą stóp zwrotu:
+    \begin{itemize}
+      \item ČEZ, z najlepszymi ocenami, zyskał w ostatnim roku 13,5\%;
+      \item Kogeneracja, bez ocen międzynarodowych, zyskała 60,7\%;
+      \item Enea, z oceną MSCI BB, zyskała 150,6\% w 5 lat (tabela~\ref{tab:returns}).
+    \end{itemize}
+\end{itemize}
 

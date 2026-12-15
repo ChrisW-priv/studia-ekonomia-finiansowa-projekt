@@ -1,3 +1,70 @@
 \section{Wnioski}
 
-TODO
+\begin{enumerate}
+  \item \textbf{Stopy zwrotu.}
+    \begin{itemize}
+      \item W ciągu ostatnich 5 lat duże spółki energetyczne o regulowanej dystrybucji (Tauron,
+            Kogeneracja, ČEZ, Enea) oraz Orlen dały wyższe stopy zwrotu niż indeks WIG (+129\%).
+      \item Małe spółki OZE (ML System, Columbus Energy, Onde) straciły od 48\% do 88\% wartości. Mimo
+            korzystnego otoczenia transformacji energetycznej segment wykonawstwa i technologii OZE
+            ucierpiał na załamaniu popytu na mikroinstalacje, silnej konkurencji i wysokich stopach
+            procentowych.
+      \item W ostatnim roku liderami były PGE (+64,8\%) i Kogeneracja (+60,7\%).
+    \end{itemize}
+  \item \textbf{CAPM i APT.}
+    \begin{itemize}
+      \item \textbf{Ryzyko systematyczne.} Spółki energetyczne mają niskie bety (0,1--0,8), a Orlen i małe
+            spółki OZE -- bety powyżej 1.
+      \item \textbf{Siła wyjaśniająca.} Rynek wyjaśnia niewielką część zmienności ($R^2$ najwyżej 0,41).
+            Większe znaczenie mają czynniki specyficzne: regulacje, decyzje właścicielskie państwa
+            i komunikaty spółek.
+      \item \textbf{Stopa wymagana a zrealizowana.} Zrealizowane stopy zwrotu nie układały się wzdłuż linii
+            SML: spółki o niskiej becie zarobiły więcej, niż przewiduje CAPM.
+      \item \textbf{Czynniki APT.} Model APT pokazuje istotny wpływ cen ropy na Orlen, Eneę i PGE oraz
+            ujemny wpływ wzrostu rentowności obligacji na spółki kapitałochłonne.
+    \end{itemize}
+  \item \textbf{Ryzyko (VaR).}
+    \begin{itemize}
+      \item Jednodniowy VaR 95\% dla portfela 100\,000~PLN wynosi od ok. 2\,000~PLN (ČEZ) do ponad
+            5\,500~PLN (Columbus Energy).
+      \item Rozkłady zwrotów mają grube ogony. Dla części spółek (ČEZ, Orlen) parametryczny VaR 99\% oparty
+            na rozkładzie normalnym zaniża ryzyko, co potwierdza test Kupca. Warto więc uzupełniać go
+            metodą historyczną i Expected Shortfall.
+    \end{itemize}
+  \item \textbf{Event study.}
+    \begin{itemize}
+      \item \textbf{2022.} Inwazja Rosji na Ukrainę wywołała silną dodatnią anormalną reakcję polskich grup
+            energetycznych i Orlenu (średnio $+9{,}5\%$ w 6 sesji, istotnie), mimo krachu na rynku.
+      \item \textbf{2026.} Zdarzenie z 28.02.2026 nie wywołało wspólnej reakcji spółek. Zyskały Orlen
+            i ČEZ, a krajowi wytwórcy energii (Tauron, PGE, Enea) stracili.
+      \item \textbf{Wniosek.} Kierunek reakcji sektora zależy od kanału, przez który zdarzenie działa
+            (ropa, gaz, regulacje).
+    \end{itemize}
+  \item \textbf{Czynniki rynkowe.}
+    \begin{itemize}
+      \item Najsilniej ze spółkami wiąże się rynek akcji (WIG). Z czynników makro ropa i gaz mają znaczenie
+            głównie dla Orlenu, a wzrost rentowności obligacji szkodzi krajowym grupom energetycznym.
+      \item W ostatnim roku spółki tradycyjne były istotnie silniej skorelowane z rynkiem niż małe spółki
+            OZE ($0{,}39$ wobec $0{,}18$). W powiązaniu z czynnikami makro nie było istotnej różnicy.
+    \end{itemize}
+  \item \textbf{ESG.}
+    \begin{itemize}
+      \item Duże spółki mają oceny międzynarodowych agencji, które w ostatnich latach się poprawiały
+            (ČEZ, Orlen, Polenergia, Tauron, PGE).
+      \item Najlepszy profil ESG ma ČEZ dzięki energetyce jądrowej, a najsłabszy -- grupy węglowe (PGE,
+            Tauron, Enea).
+      \item Małe spółki nie mają ocen międzynarodowych.
+      \item Oceny ESG nie tłumaczą stóp zwrotu w badanym okresie.
+    \end{itemize}
+\end{enumerate}
+
+\paragraph{Ograniczenia całej analizy.}
+\begin{itemize}
+  \item \textbf{Próba.} Mała próba (10 spółek z jednego sektora) i jeden 5-letni okres, w którym wystąpił
+        kryzys energetyczny.
+  \item \textbf{Dane.} Dane z darmowych źródeł (Yahoo Finance, stooq) wymagały czyszczenia
+        (rozdział~\ref{sec:moves}).
+  \item \textbf{Modele.} Proste modele: CAPM i APT z danymi miesięcznymi oraz VaR jednodniowy dla pojedynczej
+        spółki, bez portfela zdywersyfikowanego.
+  \item \textbf{ESG.} Oceny ESG są niepełne i pochodzą z różnych lat.
+\end{itemize}
