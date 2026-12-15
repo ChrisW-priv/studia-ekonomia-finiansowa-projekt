@@ -3,6 +3,7 @@
 Uruchomienie: `uv run python src/analysis.py` (zapisuje wykresy i tabele do report/).
 """
 
+import re
 from pathlib import Path
 
 import duckdb
@@ -23,14 +24,23 @@ TAB = ROOT / "report" / "tables"
 PORTFOLIO = 100_000
 ONE_YEAR_START = "2025-12-01"  # ostatni rok analizy: 2025-12-01 .. 2026-11-30
 MARKET = "WIG"  # indeks rynkowy w CAPM/APT
+# Kolejność spółek na wykresach = kolejność w tabeli 1 raportu (report/src/summary.tex, wg kapitalizacji).
+REPORT_ORDER = ["PKN", "CEZ", "PGE", "TPE", "ENA", "PEP", "KGN", "OND", "CLC", "MLS"]
 FACTORS = ["BRENT", "TTF", "EURPLN"]  # czynniki makro APT (+ rynek, + zmiana rentowności)
-RF_TICKER = "10y_pl_bond"  # stopa wolna od ryzyka: rentowność 10Y (dzienna, stooq) -> ostatnia wartość w miesiącu
+RF_TICKER = "wibor3m"  # stopa wolna od ryzyka: WIBOR 3M (OECD/FRED, średnia miesięczna), wartość z poprzedniego miesiąca
+YIELD_TICKER = "10y_pl_bond"  # rentowność 10Y (dzienna, stooq) -> ostatnia wartość w miesiącu; czynnik APT (zmiana)
 
 # ---------------------------------------------------------------- dane
 
 
 def connect() -> duckdb.DuckDBPyConnection:
     return duckdb.connect(str(DB), read_only=True)
+
+
+def report_order(tickers: list[str]) -> list[str]:
+    """Tickery w kolejności tabeli 1 raportu; nieznane na końcu (alfabetycznie)."""
+    known = [t for t in REPORT_ORDER if t in tickers]
+    return known + sorted(t for t in tickers if t not in REPORT_ORDER)
 
 
 def stocks(con) -> pd.DataFrame:
@@ -48,18 +58,27 @@ def monthly_returns(con) -> pd.DataFrame:
     return df.pivot(index="month", columns="ticker", values="ret").sort_index()
 
 
+def _monthly_series(con, ticker: str) -> pd.Series:
+    df = con.sql(f"SELECT month, close FROM prices_monthly WHERE ticker = '{ticker}'").df()
+    return df.set_index(pd.to_datetime(df["month"]))["close"].sort_index()
+
+
 def monthly_rf(con, months: pd.Index) -> pd.DataFrame:
-    """Rentowność 10Y (% rocz.) w miesiącach; brakujące miesiące na końcu = ostatnia wartość."""
-    df = con.sql(f"SELECT month, close FROM prices_monthly WHERE ticker = '{RF_TICKER}'").df()
-    full = df.set_index(pd.to_datetime(df["month"]))["close"].sort_index()
-    y = full.reindex(pd.to_datetime(list(months))).ffill()
-    # poprzedni miesiąc (z pełnej historii) dla zmiany rentowności w pierwszym miesiącu okresu
-    prev = full.shift(1).reindex(pd.to_datetime(list(months)))
-    out = pd.DataFrame({"yield_pct": y.to_numpy()}, index=months)
-    out["rf"] = out["yield_pct"] / 100 / 12
-    dy = out["yield_pct"].diff()
-    dy.iloc[0] = out["yield_pct"].iloc[0] - prev.iloc[0]
-    out["d_yield"] = dy
+    """Stopa wolna od ryzyka i zmiana rentowności 10Y w miesiącach analizy.
+
+    - rf: WIBOR 3M (% rocz.) z poprzedniego miesiąca / 12 – stopa znana na początku miesiąca
+      (bez efektu look-ahead); brakujące miesiące na końcu = ostatnia wartość
+    - d_yield: zmiana rentowności 10Y (p.p.) między końcami miesięcy
+    """
+    idx = pd.to_datetime(list(months))
+    full_idx = pd.date_range(min(idx.min(), pd.Timestamp("2000-01-01")), idx.max(), freq="MS")
+    w = _monthly_series(con, RF_TICKER).reindex(full_idx).ffill()
+    y = _monthly_series(con, YIELD_TICKER).reindex(full_idx).ffill()
+    out = pd.DataFrame(index=months)
+    out["wibor_pct"] = w.shift(1).reindex(idx).to_numpy()
+    out["rf"] = out["wibor_pct"] / 100 / 12
+    out["yield_pct"] = y.reindex(idx).to_numpy()
+    out["d_yield"] = (y - y.shift(1)).reindex(idx).to_numpy()
     return out
 
 
@@ -71,19 +90,28 @@ def _ols(y: pd.Series, X: pd.DataFrame):
 
 
 def capm(rm: pd.DataFrame, rf: pd.Series, tickers: list[str]) -> pd.DataFrame:
-    """r_i - rf = alfa + beta (r_m - rf) + e, miesięczne dane."""
+    """r_i - rf = alfa + beta (r_m - rf) + e, miesięczne dane.
+
+    Oczekiwana (wymagana) stopa zwrotu wg CAPM, rocznie: E(R) = rf + beta * MRP, gdzie
+    rf = średni WIBOR 3M w okresie, MRP = średnia nadwyżkowa stopa zwrotu WIG (x12).
+    """
     mkt = rm[MARKET] - rf
+    rf_y, mrp_y = rf.mean() * 12, mkt.mean() * 12
     rows = []
     for t in tickers:
         m = _ols(rm[t] - rf, mkt.rename("mkt"))
+        beta = m.params["mkt"]
         rows.append(
             dict(
                 ticker=t, alpha_m=m.params["const"], alpha_p=m.pvalues["const"],
-                beta=m.params["mkt"], beta_se=m.bse["mkt"], beta_p=m.pvalues["mkt"],
+                beta=beta, beta_se=m.bse["mkt"], beta_p=m.pvalues["mkt"],
                 r2=m.rsquared, n=int(m.nobs),
+                er_capm=rf_y + beta * mrp_y, r_real=rm[t].mean() * 12,
             )
         )
-    return pd.DataFrame(rows)
+    out = pd.DataFrame(rows)
+    out.attrs.update(rf_y=rf_y, mrp_y=mrp_y)
+    return out
 
 
 def apt_frame(rm: pd.DataFrame, rf: pd.DataFrame) -> pd.DataFrame:
@@ -92,6 +120,16 @@ def apt_frame(rm: pd.DataFrame, rf: pd.DataFrame) -> pd.DataFrame:
         X[f] = rm[f]
     X["D_YIELD"] = rf["d_yield"]
     return X
+
+
+def vif(rm: pd.DataFrame, rf: pd.DataFrame) -> pd.Series:
+    """Współczynniki inflacji wariancji (VIF) czynników APT – kontrola współliniowości."""
+    X = apt_frame(rm, rf).dropna()
+    out = {}
+    for c in X.columns:
+        r2 = _ols(X[c], X.drop(columns=c)).rsquared
+        out[c] = 1 / (1 - r2)
+    return pd.Series(out)
 
 
 def apt(rm: pd.DataFrame, rf: pd.DataFrame, tickers: list[str]) -> pd.DataFrame:
@@ -113,7 +151,11 @@ def apt(rm: pd.DataFrame, rf: pd.DataFrame, tickers: list[str]) -> pd.DataFrame:
 
 
 def var_table(rd: pd.DataFrame, tickers: list[str], start: str | None = None) -> pd.DataFrame:
-    """VaR 1-dniowy (PLN) dla portfela 100 000: historyczny i parametryczny (rozkład normalny)."""
+    """VaR 1-dniowy (PLN) dla portfela 100 000: historyczny i parametryczny (rozkład normalny).
+
+    Dodatkowo: historyczny Expected Shortfall 95% (średnia strata poza VaR 95%), nadwyżkowa kurtoza,
+    liczba przekroczeń historycznego VaR 99% i p-value testu Kupca (POF) dla VaR parametrycznego 99%.
+    """
     d = rd if start is None else rd[rd.index >= pd.Timestamp(start)]
     rows = []
     for t in tickers:
@@ -124,25 +166,54 @@ def var_table(rd: pd.DataFrame, tickers: list[str], start: str | None = None) ->
             a = 1 - conf / 100
             row[f"hist_{conf}"] = -np.quantile(r, a) * PORTFOLIO
             row[f"norm_{conf}"] = -(mu + stats.norm.ppf(a) * sd) * PORTFOLIO
+        row["es_95"] = -r[r <= np.quantile(r, 0.05)].mean() * PORTFOLIO
+        row["kurt"] = stats.kurtosis(r)
+        x = int((-r * PORTFOLIO > row["norm_99"]).sum())
+        row["exc_norm_99"] = x
+        row["kupiec_p"] = kupiec_pof(x, len(r), 0.01)
         rows.append(row)
     return pd.DataFrame(rows)
+
+
+def kupiec_pof(x: int, n: int, p: float) -> float:
+    """Test Kupca (proportion of failures): H0 – udział przekroczeń VaR = p."""
+    ph = x / n
+    ll0 = (n - x) * np.log(1 - p) + x * np.log(p)
+    ll1 = (n - x) * np.log(1 - ph) + (x * np.log(ph) if x > 0 else 0.0)
+    return float(1 - stats.chi2.cdf(-2 * (ll0 - ll1), 1))
 
 
 # ---------------------------------------------------------------- duże ruchy (do wyjaśnień)
 
 
-def top_moves(rd: pd.DataFrame, closes: pd.DataFrame, tickers: list[str], k: int = 3) -> pd.DataFrame:
+def top_moves(rd: pd.DataFrame, adj: pd.DataFrame, closes: pd.DataFrame, tickers: list[str],
+              k: int = 3, volume: pd.DataFrame | None = None) -> pd.DataFrame:
+    """k największych (|zwrot|) dziennych ruchów każdej spółki w ostatnim roku.
+
+    WIG, Brent i TTF liczone za ten sam przedział co zwrot spółki (od poprzedniej sesji spółki),
+    bo przy brakujących sesjach (np. 2026-10-05/06 w danych Yahoo) zwrot obejmuje kilka dni.
+    """
     d = rd[rd.index >= pd.Timestamp(ONE_YEAR_START)]
     rows = []
     for t in tickers:
-        for day, ret in d[t].abs().nlargest(k).items():
-            rows.append(
-                dict(
-                    ticker=t, date=day, ret=d.loc[day, t], wig=d.loc[day, MARKET],
-                    brent=d.loc[day, "BRENT"] if "BRENT" in d else np.nan,
-                    close=closes.loc[day, t],
-                )
-            )
+        s = adj[t].dropna()
+        for day in d[t].abs().nlargest(k).index:
+            prev = s.index[s.index.get_loc(day) - 1]
+
+            def span(x):
+                x = adj[x].dropna() if x in adj else None
+                if x is None or x.empty:
+                    return np.nan
+                a, b = x[x.index <= prev], x[x.index <= day]
+                return b.iloc[-1] / a.iloc[-1] - 1 if len(a) and len(b) and b.index[-1] > prev else np.nan
+
+            rows.append(dict(
+                ticker=t, date=day, prev=prev, ret=d.loc[day, t],
+                wig=span(MARKET), brent=span("BRENT"), ttf=span("TTF"), close=closes.loc[day, t],
+                vol_ratio=(volume.loc[day, t] / volume[t].dropna().loc[:prev].iloc[-60:].median()
+                           if volume is not None else np.nan),
+                sessions=int(((adj[MARKET].dropna().index > prev) & (adj[MARKET].dropna().index <= day)).sum()),
+            ))
     return pd.DataFrame(rows).sort_values(["ticker", "date"]).reset_index(drop=True)
 
 
@@ -170,6 +241,17 @@ def _esc(s: str) -> str:
     return str(s).replace("\\", r"\textbackslash{}").replace("%", r"\%").replace("_", r"\_").replace("&", r"\&")
 
 
+_NUM = re.compile(r"[+-]?[\d,]*\d(\.\d+)?(\\%)?\**")
+
+
+def _pl(cell: str) -> str:
+    """Zapis liczb po polsku: separator tysięcy = cienka spacja, przecinek dziesiętny."""
+    if not _NUM.fullmatch(cell):
+        return cell
+    out = cell.replace(",", "@").replace(".", ",").replace("@", r"\,")
+    return "$-$" + out[1:] if out.startswith("-") else out
+
+
 def to_latex(df: pd.DataFrame, header: list[str], fmt: dict[str, str] | None = None, align: str | None = None,
              longtable: str | None = None) -> str:
     """Tabela booktabs. longtable=podpis -> środowisko longtable (tabela na wiele stron, z podpisem)."""
@@ -187,7 +269,7 @@ def to_latex(df: pd.DataFrame, header: list[str], fmt: dict[str, str] | None = N
             if pd.isna(v):
                 cells.append("--")
             else:
-                cells.append(_esc(fmt[c].format(v)) if c in fmt else _esc(v))
+                cells.append(_pl(_esc(fmt[c].format(v)) if c in fmt else _esc(v)))
         lines.append(" & ".join(cells) + r" \\")
     if longtable:
         lines += [r"\bottomrule", r"\end{longtable}"]
@@ -266,9 +348,16 @@ def fig_monthly_returns(rm, tickers, path):
 def fig_capm(cap, rm, rf, path):
     fig, ax = plt.subplots(figsize=(7, 5))
     mean_ex = [(rm[t] - rf).mean() * 12 * 100 for t in cap.ticker]
-    ax.scatter(cap.beta, mean_ex)
+    ax.scatter(cap.beta, mean_ex, label="spółki")
     for b, y, t in zip(cap.beta, mean_ex, cap.ticker):
         ax.annotate(t, (b, y), textcoords="offset points", xytext=(4, 4), fontsize=9)
+    # linia SML: nadwyżkowa stopa zwrotu = beta * premia rynkowa
+    mrp = cap.attrs["mrp_y"] * 100
+    xs = np.linspace(min(-0.1, cap.beta.min() - 0.1), cap.beta.max() + 0.1, 10)
+    ax.plot(xs, xs * mrp, color="tab:orange", lw=1.2, label=f"SML (premia WIG {mrp:.1f}% r.)".replace(".", ",", 1))
+    ax.scatter([1], [mrp], marker="s", color="tab:orange", zorder=3)
+    ax.annotate("WIG", (1, mrp), textcoords="offset points", xytext=(4, -12), fontsize=9, color="tab:orange")
+    ax.legend(loc="lower left", fontsize=8)
     ax.set_xlabel(r"beta (CAPM, rynek = WIG)")
     ax.set_ylabel("średnia nadwyżkowa stopa zwrotu, % rocznie")
     ax.axhline(0, color="gray", lw=0.5)
@@ -305,50 +394,58 @@ def main() -> None:
     tickers = list(st.ticker)
     rd, rm = daily_returns(con), monthly_returns(con)
     rf = monthly_rf(con, rm.index)
-    closes = con.sql("SELECT ticker, date, close FROM prices").df().pivot(
-        index="date", columns="ticker", values="close"
-    )
+    px = con.sql("SELECT ticker, date, close, adj_close, volume FROM prices").df()
+    volume = px.pivot(index="date", columns="ticker", values="volume")
+    closes = px.pivot(index="date", columns="ticker", values="close")
+    adj = px.pivot(index="date", columns="ticker", values="adj_close")
 
     # wyniki
     cap = capm(rm, rf["rf"], tickers)
     ap = apt(rm, rf, tickers)
     v5 = var_table(rd, tickers)
     v1 = var_table(rd, tickers, ONE_YEAR_START)
-    moves = top_moves(rd, closes, tickers)
+    moves = top_moves(rd, adj, closes, tickers, volume=volume)
 
     # wykresy
-    fig_prices_1y(con, tickers, moves, FIG / "prices_1y.png")
-    fig_daily_returns_1y(rd, tickers, FIG / "daily_returns_1y.png")
-    fig_monthly_returns(rm, tickers, FIG / "monthly_returns.png")
+    order = report_order(tickers)
+    fig_prices_1y(con, order, moves, FIG / "prices_1y.png")
+    fig_daily_returns_1y(rd, order, FIG / "daily_returns_1y.png")
+    fig_monthly_returns(rm, order, FIG / "monthly_returns.png")
     fig_capm(cap, rm, rf["rf"], FIG / "capm.png")
-    fig_var(v5, FIG / "var_5y.png")
+    fig_var(v5.set_index("ticker").loc[order].reset_index(), FIG / "var_5y.png")
 
     # tabele
     c = cap.assign(alpha=cap.alpha_m.map(lambda x: f"{x*100:.2f}") + cap.alpha_p.map(stars),
-                   beta_s=cap.beta.map(lambda x: f"{x:.2f}") + cap.beta_p.map(stars))
+                   beta_s=cap.beta.map(lambda x: f"{x:.2f}") + cap.beta_p.map(stars),
+                   er=cap.er_capm * 100, rr=cap.r_real * 100)
     write_tex("capm", to_latex(
-        c[["ticker", "alpha", "beta_s", "beta_se", "r2", "n"]],
-        ["Spółka", r"$\alpha$ (\% mies.)", r"$\beta$", "SE($\\beta$)", "$R^2$", "$n$"],
-        {"beta_se": "{:.2f}", "r2": "{:.2f}", "n": "{:d}"}))
+        c[["ticker", "alpha", "beta_s", "beta_se", "r2", "er", "rr"]],
+        ["Spółka", r"$\alpha$ (\% mies.)", r"$\beta$", "SE($\\beta$)", "$R^2$",
+         r"$E(R)$ CAPM (\% r.)", r"$\bar R$ (\% r.)"],
+        {"beta_se": "{:.2f}", "r2": "{:.2f}", "er": "{:.1f}", "rr": "{:+.1f}"}))
     a = ap.copy()
     cols = ["MKT", "BRENT", "TTF", "EURPLN", "D_YIELD"]
     for k in cols:
         a[k] = a[f"b_{k}"].map(lambda x: f"{x:.2f}") + a[f"p_{k}"].map(stars)
     write_tex("apt", to_latex(
-        a[["ticker", *cols, "r2_adj"]],
-        ["Spółka", "Rynek (WIG)", "Brent", "TTF", "EUR/PLN", r"$\Delta$ rent. 10Y", r"$R^2_{adj}$"],
-        {"r2_adj": "{:,.2f}"}))
+        a[["ticker", *cols, "r2_adj", "f_p"]],
+        ["Spółka", "Rynek (WIG)", "Brent", "TTF", "EUR/PLN", r"$\Delta$ rent. 10Y", r"$R^2_{adj}$", r"$p$ (F)"],
+        {"r2_adj": "{:,.2f}", "f_p": "{:.3f}"}))
     for name, v in (("var_5y", v5), ("var_1y", v1)):
         write_tex(name, to_latex(
-            v[["ticker", "n", "hist_95", "norm_95", "hist_99", "norm_99"]],
-            ["Spółka", "$n$", "hist. 95\\%", "norm. 95\\%", "hist. 99\\%", "norm. 99\\%"],
-            {k: "{:,.0f}" for k in ("hist_95", "norm_95", "hist_99", "norm_99")} | {"n": "{:d}"}))
+            v[["ticker", "n", "hist_95", "norm_95", "hist_99", "norm_99", "es_95", "kurt", "exc_norm_99", "kupiec_p"]],
+            ["Spółka", "$n$", "hist. 95\\%", "norm. 95\\%", "hist. 99\\%", "norm. 99\\%", "ES 95\\%",
+             "kurt.", "przekr.", "$p$ Kupca"],
+            {k: "{:,.0f}" for k in ("hist_95", "norm_95", "hist_99", "norm_99", "es_95")}
+            | {"n": "{:d}", "kurt": "{:.1f}", "exc_norm_99": "{:d}", "kupiec_p": "{:.3f}"}))
     mv = moves.copy()
-    mv["date"] = mv["date"].astype(str)
+    # dopisek, gdy zwrot obejmuje więcej niż jedną sesję GPW (brak notowań spółki w danych)
+    mv["date"] = mv["date"].dt.strftime("%Y-%m-%d") + mv.sessions.map(lambda n: f" ({n} sesje)" if n > 1 else "")
     write_tex("top_moves", to_latex(
-        mv[["ticker", "date", "ret", "wig", "brent", "close"]],
-        ["Spółka", "Data", "Zwrot", "WIG", "Brent", "Kurs"],
-        {"ret": "{:+.1%}", "wig": "{:+.1%}", "brent": "{:+.1%}", "close": "{:,.2f}"}))
+        mv[["ticker", "date", "ret", "wig", "brent", "ttf", "vol_ratio", "close"]],
+        ["Spółka", "Data", "Zwrot", "WIG", "Brent", "TTF", "Wol./med.$^a$", "Kurs (PLN)"],
+        {"ret": "{:+.1%}", "wig": "{:+.1%}", "brent": "{:+.1%}", "ttf": "{:+.1%}", "vol_ratio": "{:.1f}",
+         "close": "{:,.2f}"}))
 
     rs = returns_summary(rd, rm, tickers)
     mc = pd.read_csv(ROOT / "data" / "raw" / "market_cap.csv")[["ticker", "market_cap_pln_mln"]]
@@ -361,6 +458,8 @@ def main() -> None:
     pd.set_option("display.width", 200)
     print(rs.round(1).to_string(index=False))
     print(cap.round(3).to_string(index=False))
+    print("rf (WIBOR 3M) śr. rocznie:", round(cap.attrs["rf_y"] * 100, 2), " premia WIG:", round(cap.attrs["mrp_y"] * 100, 2))
+    print("VIF czynników APT:\n", vif(rm, rf).round(2).to_string())
     print(ap.round(3).to_string(index=False))
     print(v5.round(0).to_string(index=False))
     print(moves.to_string(index=False))

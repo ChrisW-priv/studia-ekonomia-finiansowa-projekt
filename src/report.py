@@ -19,11 +19,13 @@
 #
 # ## 1. Dane i okres analizy
 #
-# - Źródła: Yahoo Finance (9 spółek), stooq (CEZ, WIG, WIG20, rentowność 10-letnich obligacji PL).
-# - Ceny zamknięcia, dzienne. Baza: DuckDB (`data/db/duck.db`).
+# - Źródła: Yahoo Finance (10 spółek; CEZ = Praga, CEZ.PR przeliczony na PLN; Brent, TTF, EUR/PLN),
+#   stooq (WIG, WIG20, rentowność 10Y), OECD/FRED (WIBOR 3M = stopa wolna od ryzyka).
+# - Ceny dzienne; stopy zwrotu z kursów skorygowanych o dywidendy (`adj_close`).
+#   Wiersze z zerowym wolumenem (puste sesje Yahoo, zawieszenie CLC) są pomijane.
 # - **Okres analizy: 5 lat, pełne miesiące – od 2021-12-01 do 2026-11-30 włącznie**
 #   (widok `prices_5y`).
-# - Uwaga: cena CEZ ze stooq jest skorygowana o dywidendy.
+# - Pełna treść opisowa (rynki, sektory, spółki, ESG, wnioski) jest w wersji PDF: `report/Raport.pdf`.
 
 # %%
 import duckdb
@@ -42,11 +44,11 @@ overview
 
 # %% [markdown]
 # ## 2. Rynki i sektory
-# TODO
+# Opis w PDF: `report/src/markets.tex`.
 
 # %% [markdown]
 # ## 3. Charakterystyka spółek
-# TODO
+# Opis i tabela danych finansowych w PDF: `report/src/companies.tex`.
 
 # %% [markdown]
 # ## 4. Stopy zwrotu
@@ -58,11 +60,14 @@ import analysis as an
 from IPython.display import Image
 
 st = an.stocks(con)
-tickers = list(st.ticker)
+tickers = an.report_order(list(st.ticker))
 rd, rm = an.daily_returns(con), an.monthly_returns(con)
 rf = an.monthly_rf(con, rm.index)
-closes = con.sql("SELECT ticker, date, close FROM prices").df().pivot(index="date", columns="ticker", values="close")
-moves = an.top_moves(rd, closes, tickers)
+px = con.sql("SELECT ticker, date, close, adj_close, volume FROM prices").df()
+closes = px.pivot(index="date", columns="ticker", values="close")
+adj = px.pivot(index="date", columns="ticker", values="adj_close")
+volume = px.pivot(index="date", columns="ticker", values="volume")
+moves = an.top_moves(rd, adj, closes, tickers, volume=volume)
 
 # %%
 an.fig_monthly_returns(rm, tickers, an.FIG / "monthly_returns.png")
@@ -81,7 +86,7 @@ pl.from_pandas(moves)
 # %% [markdown]
 # ## 5. CAPM i APT
 #
-# Dane miesięczne (60 obs.), rynek = WIG, stopa wolna od ryzyka = rentowność 10Y PL (ostatnia wartość w miesiącu, stooq).
+# Dane miesięczne (60 obs.), rynek = WIG, stopa wolna od ryzyka = WIBOR 3M z poprzedniego miesiąca (/12).
 
 # %%
 cap = an.capm(rm, rf["rf"], tickers)
@@ -93,7 +98,17 @@ pl.from_pandas(ap)
 
 # %% [markdown]
 # ## 6. Event study
-# TODO
+# Model rynkowy, okno estymacji [-250, -31], zdarzenia: 24.02.2022 i 28.02.2026 (t0 = 2.03.2026).
+
+# %%
+import event_study as es
+
+rd_es = es.returns(con)
+res = {ev: es.study(rd_es, ev, tickers) for ev in es.EVENTS}
+for ev, (ar, car, t0) in res.items():
+    print(es.EVENTS[ev], "t0 =", t0.date())
+    display(car.pivot(index="ticker", columns="window", values="car").mul(100).round(1))
+    display(es.caar_tests(car).round(3))
 
 # %% [markdown]
 # ## 7. VaR 95% i 99% (portfel 100 000)
@@ -106,4 +121,5 @@ pl.from_pandas(an.var_table(rd, tickers, an.ONE_YEAR_START))
 
 # %% [markdown]
 # ## 8. ESG
-# TODO
+# Oceny ESG zebrane ręcznie (MSCI, Sustainalytics, CDP, S&P, Notoria) – tabela i opis w PDF
+# (`report/src/analysis.tex`, sekcja ESG).
