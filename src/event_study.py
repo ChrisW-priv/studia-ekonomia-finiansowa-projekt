@@ -5,12 +5,19 @@ Uruchomienie: `uv run python src/event_study.py`
 - zdarzenie E -> dzień t0 = pierwsza sesja GPW w dniu E lub później (weekend -> poniedziałek)
 - okno estymacji: t = [-250, -31] sesji względem t0 (model R_i = a + b R_WIG)
 - okno zdarzenia: t = [-5, +10] sesji; AR_t = R_i - (a + b R_WIG)
-- CAR dla okien [-1,+1], [0,+5], [0,+10]; test t z odchyleniem resztowym (bez autokorelacji)
+- CAR dla okien [-5,-1], [-1,+1], [0,+5], [0,+10]; test t z odchyleniem resztowym (bez autokorelacji)
+- CAAR (średnia CAR 10 spółek) z testem Boehmera-Musumeciego-Poulsena (BMP, standaryzowane CAR,
+  odporny na wzrost wariancji w dniu zdarzenia) i z testem znaków
+- wykres CAAR w oknie zdarzenia -> report/figures/event_caar.png
 """
 
 from pathlib import Path
 
 import duckdb
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
@@ -22,17 +29,17 @@ ROOT = Path(__file__).resolve().parent.parent
 DB = ROOT / "data" / "db" / "duck.db"
 
 MARKET = "WIG"
-EVENTS = {"2022-02-24": "Inwazja Rosji na Ukrainę", "2026-02-28": "Zdarzenie z 28.02.2026 (sobota)"}
+EVENTS = {"2022-02-24": "Inwazja Rosji na Ukrainę", "2026-02-28": "Zdarzenie z 28.02.2026"}
 EST = (-250, -31)
 WIN = (-5, 10)
-CARS = {"[-1,+1]": (-1, 1), "[0,+5]": (0, 5), "[0,+10]": (0, 10)}
+CARS = {"[-5,-1]": (-5, -1), "[-1,+1]": (-1, 1), "[0,+5]": (0, 5), "[0,+10]": (0, 10)}
 MIN_EST = 60  # minimalna liczba obserwacji w oknie estymacji
 
 
 def returns(con) -> pd.DataFrame:
     """Proste dzienne stopy zwrotu: kolumny = ticker (akcje + WIG), wiersze = data."""
     df = con.sql("""
-        SELECT p.ticker, p.date, p.close / lag(p.close) OVER (PARTITION BY p.ticker ORDER BY p.date) - 1 AS ret
+        SELECT p.ticker, p.date, p.adj_close / lag(p.adj_close) OVER (PARTITION BY p.ticker ORDER BY p.date) - 1 AS ret
         FROM prices p JOIN instruments i USING (ticker)
         WHERE i.kind IN ('stock', 'index')
     """).df()
@@ -63,10 +70,40 @@ def study(rd: pd.DataFrame, event: str, tickers: list[str]):
             sel = win[(win.t >= lo) & (win.t <= hi)]
             car = sel.ar.sum()
             se = s * np.sqrt(len(sel))
-            rows_car.append(dict(ticker=tk, window=lab, car=car, t_stat=car / se,
+            rows_car.append(dict(ticker=tk, window=lab, car=car, t_stat=car / se, scar=car / se,
                                  p=2 * (1 - stats.t.cdf(abs(car / se), len(est) - 2)),
                                  beta=b, r2=m.rsquared, n_est=len(est)))
     return pd.DataFrame(rows_ar), pd.DataFrame(rows_car), t0
+
+
+def caar_tests(car: pd.DataFrame) -> pd.DataFrame:
+    """CAAR dla każdego okna: średnia, test BMP (średni standaryzowany CAR / błąd przekrojowy), test znaków."""
+    rows = []
+    for w, g in car.groupby("window", sort=False):
+        n = len(g)
+        t_bmp = g.scar.mean() / (g.scar.std(ddof=1) / np.sqrt(n))
+        pos = int((g.car > 0).sum())
+        rows.append(dict(window=w, caar=g.car.mean(), median=g.car.median(), t_bmp=t_bmp,
+                         p_bmp=2 * (1 - stats.t.cdf(abs(t_bmp), n - 1)), pos=pos, n=n,
+                         p_sign=stats.binomtest(pos, n, 0.5).pvalue))
+    return pd.DataFrame(rows)
+
+
+def fig_caar(res: dict, path: Path) -> None:
+    fig, ax = plt.subplots(figsize=(8, 4.2))
+    for ev, label in EVENTS.items():
+        ar = res[ev][0].pivot(index="t", columns="ticker", values="ar")
+        caar = ar.mean(axis=1).cumsum() * 100
+        ax.plot(caar.index, caar, marker="o", ms=3, label=label + (f" ({ev})" if ev not in label else ""))
+    ax.axvline(0, color="gray", lw=0.8, ls="--")
+    ax.axhline(0, color="gray", lw=0.5)
+    ax.set_xlabel("dzień względem t0 (sesje)")
+    ax.set_ylabel("CAAR, %")
+    ax.legend(fontsize=8)
+    ax.grid(alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(path, dpi=130)
+    plt.close(fig)
 
 
 def tables(res: dict) -> None:
@@ -82,9 +119,14 @@ def tables(res: dict) -> None:
         for w in CARS:
             t[w] = c[w].map(lambda x: f"{x*100:+.1f}") + p_[w].map(an.stars)
         t = t.reset_index()
+        cs = caar_tests(res[ev][1]).set_index("window")
+        avg = {"ticker": "CAAR", "ar0": f"{ar0[ev].ar.mean()*100:+.1f}"}
+        for w in CARS:
+            avg[w] = f"{cs.loc[w, 'caar']*100:+.1f}" + an.stars(cs.loc[w, "p_bmp"])
+        t = pd.concat([t, pd.DataFrame([avg])], ignore_index=True)
         an.write_tex(f"event_{k}", an.to_latex(
-            t, ["Spółka", "AR dzień t0", "CAR [-1,+1]", "CAR [0,+5]", "CAR [0,+10]"],
-            align="lrrrr"))
+            t, ["Spółka", "AR dzień t0", "CAR [-5,-1]", "CAR [-1,+1]", "CAR [0,+5]", "CAR [0,+10]"],
+            align="lrrrrr"))
     # zestawienie: CAR [0,+5] i [0,+10] dla obu zdarzeń
     a, b = keys[list(EVENTS)[0]], keys[list(EVENTS)[1]]
     comp = pd.DataFrame({
@@ -100,16 +142,17 @@ def tables(res: dict) -> None:
         ["Spółka", "2022 [0,+5]", "2026 [0,+5]", r"różnica [0,+5]", "2022 [0,+10]", "2026 [0,+10]"],
         fmt, align="lrrrrr"))
     # statystyki porównawcze
-    print("\nKorelacja CAR[0,+5] między zdarzeniami (Spearman):",
-          round(stats.spearmanr(a["[0,+5]"], b["[0,+5]"]).statistic, 2))
+    sp = stats.spearmanr(a["[0,+5]"], b["[0,+5]"])
+    print("\nKorelacja CAR[0,+5] między zdarzeniami (Spearman):", round(sp.statistic, 2), "p =", round(sp.pvalue, 3))
 
 
 def main() -> None:
     con = duckdb.connect(str(DB), read_only=True)
     rd = returns(con)
-    tickers = [t for t in rd.columns if t != MARKET and t not in ("BRENT", "TTF", "EURPLN", "10y_pl_bond", "10y_pl_bond_oecd", "WIG20")]
+    tickers = list(an.stocks(con).ticker)
     res = {ev: study(rd, ev, tickers) for ev in EVENTS}
     tables({ev: (r[0], r[1]) for ev, r in res.items()})
+    fig_caar(res, an.FIG / "event_caar.png")
     pd.set_option("display.width", 220)
     for ev, label in EVENTS.items():
         ar, car, t0 = res[ev]
@@ -119,6 +162,8 @@ def main() -> None:
         print(f"CAR[0,+5] średnio: {car[car.window=='[0,+5]'].car.mean()*100:+.2f}%  "
               f"mediana: {car[car.window=='[0,+5]'].car.median()*100:+.2f}%")
         print(f"liczba spółek istotnych przy 5% w [0,+5]: {(car[car.window=='[0,+5]'].p < 0.05).sum()}")
+        print(caar_tests(car).round(4).to_string(index=False))
+        print(car.pivot(index="ticker", columns="window", values="p").round(3).to_string())
 
 
 if __name__ == "__main__":
