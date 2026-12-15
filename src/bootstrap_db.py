@@ -13,8 +13,8 @@ RAW = ROOT / "data" / "raw"
 DB = ROOT / "data" / "db" / "duck.db"
 SQL = Path(__file__).resolve().parent / "sql"
 
-# spółki ładowane ze stooq zamiast Yahoo: ticker -> plik (ceny skorygowane o dywidendy)
-STOOQ_STOCKS = {"CEZ": "cez_d.csv"}
+# Wszystkie spółki: data/raw/<TICKER>.csv z fetch_prices.py (Yahoo; CEZ = Praga w PLN).
+# data/raw/cez_d.csv (CEZ z GPW, stooq) zostaje tylko jako kopia – linia GPW jest niepłynna.
 
 # plik -> (ticker, nazwa, waluta, kind, źródło, zapytanie ładujące)
 EXTRA = {
@@ -24,6 +24,11 @@ EXTRA = {
     "10yply_b_d.csv": (
         "10y_pl_bond", "Rentowność 10-letnich obligacji PL (dzienna)", "PLN",
         "rate", "stooq", "load_prices_stooq",
+    ),
+    # stopa wolna od ryzyka: WIBOR 3M (% rocznie, średnia miesięczna, OECD/FRED)
+    "fred_wibor3m_pl_monthly.csv": (
+        "wibor3m", "Stopa międzybankowa 3M PL (WIBOR 3M, miesięczna, OECD)", "PLN",
+        "rate", "fred", "load_prices_fred",
     ),
     "fred_10y_pl_monthly.csv": (
         "10y_pl_bond_oecd", "Rentowność 10-letnich obligacji PL (miesięczna, OECD)", "PLN",
@@ -56,16 +61,11 @@ def main() -> None:
 
     for c in companies:
         t = c["Ticker"]
-        source = "stooq" if t in STOOQ_STOCKS else "yahoo"
         con.execute(
             sql("insert_instrument"),
-            {"ticker": t, "name": c["Nazwa"], "kind": "stock", "currency": "PLN", "source": source},
+            {"ticker": t, "name": c["Nazwa"], "kind": "stock", "currency": "PLN", "source": "yahoo"},
         )
-        if t in STOOQ_STOCKS:
-            path, query = RAW / STOOQ_STOCKS[t], "load_prices_stooq"
-        else:
-            path, query = RAW / f"{t}.csv", "load_prices_yahoo"
-        con.execute(sql(query), {"ticker": t, "path": str(path)})
+        con.execute(sql("load_prices_yahoo_stock"), {"ticker": t, "path": str(RAW / f"{t}.csv")})
 
     for fname, (t, name, cur, kind, source, query) in EXTRA.items():
         path = RAW / fname

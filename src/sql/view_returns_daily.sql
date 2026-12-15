@@ -1,9 +1,10 @@
--- Dzienne proste stopy zwrotu (bez stóp procentowych), okres analizy 2021-12-01..2026-11-30.
+-- Dzienne proste stopy zwrotu z kursów skorygowanych o dywidendy (bez stóp procentowych),
+-- okres analizy 2021-12-01..2026-11-30.
 -- Zwrot pierwszego dnia okresu liczony względem ostatniej sesji przed okresem.
 CREATE OR REPLACE VIEW returns_daily AS
 WITH r AS (
     SELECT p.ticker, p.date,
-           p.close / lag(p.close) OVER (PARTITION BY p.ticker ORDER BY p.date) - 1 AS ret
+           p.adj_close / lag(p.adj_close) OVER (PARTITION BY p.ticker ORDER BY p.date) - 1 AS ret
     FROM prices p
     JOIN instruments i USING (ticker)
     WHERE i.kind <> 'rate'

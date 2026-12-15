@@ -1,8 +1,9 @@
--- Miesięczne proste stopy zwrotu (bez stóp procentowych): 60 miesięcy, grudzień 2021 – listopad 2026.
+-- Miesięczne proste stopy zwrotu z kursów skorygowanych o dywidendy (bez stóp procentowych):
+-- 60 miesięcy, grudzień 2021 – listopad 2026.
 CREATE OR REPLACE VIEW returns_monthly AS
 WITH r AS (
     SELECT m.ticker, m.month,
-           m.close / lag(m.close) OVER (PARTITION BY m.ticker ORDER BY m.month) - 1 AS ret
+           m.adj_close / lag(m.adj_close) OVER (PARTITION BY m.ticker ORDER BY m.month) - 1 AS ret
     FROM prices_monthly m
     JOIN instruments i USING (ticker)
     WHERE i.kind <> 'rate'
