@@ -81,7 +81,7 @@ pl.from_pandas(moves)
 # %% [markdown]
 # ## 5. CAPM i APT
 #
-# Dane miesięczne (60 obs.), rynek = WIG, stopa wolna od ryzyka = rentowność 10Y PL (OECD, zastępczo).
+# Dane miesięczne (60 obs.), rynek = WIG, stopa wolna od ryzyka = rentowność 10Y PL (ostatnia wartość w miesiącu, stooq).
 
 # %%
 cap = an.capm(rm, rf["rf"], tickers)

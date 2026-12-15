@@ -24,7 +24,7 @@ PORTFOLIO = 100_000
 ONE_YEAR_START = "2025-12-01"  # ostatni rok analizy: 2025-12-01 .. 2026-11-30
 MARKET = "WIG"  # indeks rynkowy w CAPM/APT
 FACTORS = ["BRENT", "TTF", "EURPLN"]  # czynniki makro APT (+ rynek, + zmiana rentowności)
-RF_TICKER = "10y_pl_bond_oecd"  # stopa wolna od ryzyka (miesięczna, OECD) – zastępczo
+RF_TICKER = "10y_pl_bond"  # stopa wolna od ryzyka: rentowność 10Y (dzienna, stooq) -> ostatnia wartość w miesiącu
 
 # ---------------------------------------------------------------- dane
 
@@ -51,10 +51,10 @@ def monthly_returns(con) -> pd.DataFrame:
 def monthly_rf(con, months: pd.Index) -> pd.DataFrame:
     """Rentowność 10Y (% rocz.) w miesiącach; brakujące miesiące na końcu = ostatnia wartość."""
     df = con.sql(f"SELECT month, close FROM prices_monthly WHERE ticker = '{RF_TICKER}'").df()
-    y = df.set_index(pd.to_datetime(df["month"]))["close"].sort_index()
-    y = y.reindex(pd.to_datetime(list(months))).ffill()
-    # poprzedni miesiąc dla zmiany rentowności w pierwszym miesiącu okresu
-    prev = df.set_index(pd.to_datetime(df["month"]))["close"].shift(1).reindex(y.index)
+    full = df.set_index(pd.to_datetime(df["month"]))["close"].sort_index()
+    y = full.reindex(pd.to_datetime(list(months))).ffill()
+    # poprzedni miesiąc (z pełnej historii) dla zmiany rentowności w pierwszym miesiącu okresu
+    prev = full.shift(1).reindex(pd.to_datetime(list(months)))
     out = pd.DataFrame({"yield_pct": y.to_numpy()}, index=months)
     out["rf"] = out["yield_pct"] / 100 / 12
     dy = out["yield_pct"].diff()
@@ -146,6 +146,23 @@ def top_moves(rd: pd.DataFrame, closes: pd.DataFrame, tickers: list[str], k: int
     return pd.DataFrame(rows).sort_values(["ticker", "date"]).reset_index(drop=True)
 
 
+def returns_summary(rd: pd.DataFrame, rm: pd.DataFrame, tickers: list[str]) -> pd.DataFrame:
+    """Podsumowanie stóp zwrotu (w %): rok (dzienne) i 5 lat (miesięczne). Wiersz WIG jako benchmark."""
+    d1 = rd[rd.index >= pd.Timestamp(ONE_YEAR_START)]
+    rows = []
+    for t in tickers + [MARKET]:
+        r1, r5 = d1[t].dropna(), rm[t].dropna()
+        rows.append(dict(
+            ticker=t,
+            cum_1y=((1 + r1).prod() - 1) * 100,
+            vol_1y=r1.std(ddof=1) * np.sqrt(250) * 100,
+            mean_m=r5.mean() * 100,
+            cum_5y=((1 + r5).prod() - 1) * 100,
+            vol_m=r5.std(ddof=1) * 100,
+        ))
+    return pd.DataFrame(rows)
+
+
 # ---------------------------------------------------------------- tabele LaTeX
 
 
@@ -153,17 +170,29 @@ def _esc(s: str) -> str:
     return str(s).replace("\\", r"\textbackslash{}").replace("%", r"\%").replace("_", r"\_").replace("&", r"\&")
 
 
-def to_latex(df: pd.DataFrame, header: list[str], fmt: dict[str, str] | None = None, align: str | None = None) -> str:
+def to_latex(df: pd.DataFrame, header: list[str], fmt: dict[str, str] | None = None, align: str | None = None,
+             longtable: str | None = None) -> str:
+    """Tabela booktabs. longtable=podpis -> środowisko longtable (tabela na wiele stron, z podpisem)."""
     fmt = fmt or {}
     align = align or "l" + "r" * (len(df.columns) - 1)
-    lines = [rf"\begin{{tabular}}{{{align}}}", r"\toprule", " & ".join(header) + r" \\", r"\midrule"]
+    if longtable:
+        lines = [rf"\begin{{longtable}}{{{align}}}", rf"\caption{{{longtable}}}\\", r"\toprule",
+                 " & ".join(header) + r" \\", r"\midrule", r"\endhead"]
+    else:
+        lines = [rf"\begin{{tabular}}{{{align}}}", r"\toprule", " & ".join(header) + r" \\", r"\midrule"]
     for _, row in df.iterrows():
         cells = []
         for c in df.columns:
             v = row[c]
-            cells.append(_esc(fmt[c].format(v)) if c in fmt and not pd.isna(v) else _esc(v))
+            if pd.isna(v):
+                cells.append("--")
+            else:
+                cells.append(_esc(fmt[c].format(v)) if c in fmt else _esc(v))
         lines.append(" & ".join(cells) + r" \\")
-    lines += [r"\bottomrule", r"\end{tabular}"]
+    if longtable:
+        lines += [r"\bottomrule", r"\end{longtable}"]
+    else:
+        lines += [r"\bottomrule", r"\end{tabular}"]
     return "\n".join(lines) + "\n"
 
 
@@ -321,7 +350,14 @@ def main() -> None:
         ["Spółka", "Data", "Zwrot", "WIG", "Brent", "Kurs"],
         {"ret": "{:+.1%}", "wig": "{:+.1%}", "brent": "{:+.1%}", "close": "{:.2f}"}))
 
+    rs = returns_summary(rd, rm, tickers)
+    write_tex("returns_summary", to_latex(
+        rs[["ticker", "cum_1y", "vol_1y", "mean_m", "cum_5y", "vol_m"]],
+        ["Spółka", "zwrot 1 r.", "zmienn. 1 r.", "śr. mies. 5 l.", "zwrot 5 l.", "zmienn. mies. 5 l."],
+        {k: "{:+.1f}" for k in ("cum_1y", "mean_m", "cum_5y")} | {k: "{:.1f}" for k in ("vol_1y", "vol_m")}))
+
     pd.set_option("display.width", 200)
+    print(rs.round(1).to_string(index=False))
     print(cap.round(3).to_string(index=False))
     print(ap.round(3).to_string(index=False))
     print(v5.round(0).to_string(index=False))

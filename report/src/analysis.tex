@@ -52,7 +52,7 @@ wzroście WIG o 2,2\% wskazuje na zdarzenie dotyczące całego sektora, a nie je
 
 Model CAPM szacujemy na miesięcznych nadwyżkowych stopach zwrotu (60 obserwacji):
 $r_i - r_f = \alpha_i + \beta_i (r_{WIG} - r_f) + \varepsilon_i$. Portfelem rynkowym jest WIG, a stopą
-wolną od ryzyka rentowność 10-letnich obligacji skarbowych Polski (miesięczna, OECD, podzielona przez 12).
+wolną od ryzyka rentowność 10-letnich obligacji skarbowych Polski (wartość na koniec miesiąca z dziennych notowań, stooq, podzielona przez 12).
 
 \begin{table}[ht]
   \centering
@@ -61,10 +61,10 @@ wolną od ryzyka rentowność 10-letnich obligacji skarbowych Polski (miesięczn
   \label{tab:capm}
 \end{table}
 
-Istotnie dodatnią betę mają PKN (1,19), MLS (1,34), OND (1,29), PGE (0,83), TPE (0,81) i ENA (0,59).
-Dla CEZ i PEP beta jest statystycznie nieodróżnialna od zera. Siła wyjaśniająca modelu jest niska
+Istotnie dodatnią betę na poziomie 1\% mają PKN (1,19), MLS (1,34), OND (1,30) i PGE (0,83); na poziomie 5\% TPE (0,81) i ENA (0,60), a na poziomie 10\% KGN (0,56).
+Dla CEZ, CLC i PEP beta jest statystycznie nieodróżnialna od zera. Siła wyjaśniająca modelu jest niska
 (najwyższe $R^2$: PKN 0,43, OND 0,30, MLS 0,20), więc większość zmienności ma charakter
-specyficzny dla spółki. Alfa jest istotna tylko dla MLS (ujemna, około $-4{,}2\%$ miesięcznie).
+specyficzny dla spółki. Alfa jest istotna dla MLS (ujemna, około $-4{,}2\%$ miesięcznie, 5\%) i OND ($-2{,}4\%$, 10\%).
 
 \begin{figure}[ht]
   \centering
@@ -83,13 +83,12 @@ ropa Brent, gaz TTF, kurs EUR/PLN oraz miesięczna zmiana rentowności 10-letnic
   \label{tab:apt}
 \end{table}
 
-Dodatkowe czynniki poprawiają dopasowanie głównie dla PKN ($R^2_{adj}$ 0,55, istotny wpływ Brent: $+0{,}25$)
-i OND (0,32). Gaz TTF jest istotny tylko dla MLS, a zmiana rentowności jest istotna na poziomie 10\%
-dla CLC, ENA i OND (znak ujemny). Dla większości spółek model jako całość nie jest istotny
-(test F, $p<0{,}05$ tylko dla MLS, OND, PGE i PKN), co przy 60 obserwacjach i 6 parametrach nie dziwi.
+Dodatkowe czynniki poprawiają dopasowanie głównie dla PKN ($R^2_{adj}$ 0,55, istotny wpływ Brent: $+0{,}28$ na poziomie 1\%),
+OND (0,31) i MLS (0,23). Gaz TTF jest istotny tylko dla MLS (5\%), a zmiana rentowności jest istotna dla ENA
+(ujemny znak, 5\%) i OND (10\%). Dla pozostałych spółek model jako całość nie jest istotny
+(test F, $p<0{,}05$ dla MLS, OND, PKN, PGE i ENA), co przy 60 obserwacjach i 6 parametrach nie dziwi.
 
-\paragraph{Ograniczenia.} Stopa wolna od ryzyka jest zastępczo średnią miesięczną z OECD, a dla listopada 2026
-przyjęto wartość z października. Czynniki APT wybrano na podstawie dostępności danych, nie testów.
+\paragraph{Ograniczenia.} Stopa wolna od ryzyka to rentowność z ostatniego dnia miesiąca (dane dzienne ze stooq, zamiast wcześniejszej serii miesięcznej OECD). Czynniki APT wybrano na podstawie dostępności danych, nie testów.
 
 \subsection{VaR 95\% i 99\%}
 
@@ -113,8 +112,140 @@ Najniższe ryzyko ma CEZ (około 3\,100~PLN przy 95\%), najwyższe CLC (5\,500--
 Przy poziomie 99\% VaR parametryczny bywa niższy od historycznego (np. PKN: 4\,780 wobec 5\,931),
 co wskazuje na grubsze ogony rozkładu zwrotów niż w modelu normalnym.
 
+\subsection{Relacje spółek z czynnikami rynkowymi}
+
+Dla każdej spółki liczymy korelację jej stóp zwrotu z: indeksem WIG i WIG20, ropą Brent, gazem TTF,
+kursem EUR/PLN oraz miesięczną zmianą rentowności 10-letnich obligacji. Korelację dzienną liczymy
+na notowaniach z ostatniego roku (wspólne daty), a miesięczną na 60 miesiącach. Dla korelacji
+miesięcznych podajemy istotność $p$ (test $t$). Przy 60 obserwacjach błąd standardowy korelacji wynosi
+ok. 0,13, więc wartości poniżej ok. 0,25 nie są odróżnialne od zera.
+
+\input{tables/relations_pairs.tex}
+
+Najsilniejszym czynnikiem jest rynek akcji. Korelacja miesięczna z WIG jest wysoka dla PKN ($0{,}66$),
+OND ($0{,}54$) i MLS ($0{,}45$), umiarkowana dla PGE ($0{,}39$) i TPE ($0{,}33$), a niska lub nieistotna
+dla PEP, CEZ i CLC. Ropa Brent jest istotnie skorelowana tylko z PKN ($0{,}37$, $p<0{,}01$). Gaz TTF
+nie jest istotnie skorelowany z żadną spółką, mimo wyraźnego skoku ceny 2 marca 2026 roku. Zmiana
+rentowności obligacji ma ujemną korelację z OND, MLS, ENA, CLC i (słabiej) PGE: spółki te tracą, gdy
+rentowności rosną.
+
+\paragraph{Spółki tradycyjne a OZE.} Pytanie badawcze: czy spółki gazowo-elektryczne (PKN, CEZ, PGE, TPE,
+ENA, KGN) są silniej skorelowane z rynkiem i czynnikami makro niż mniejsze spółki OZE (PEP, OND, MLS, CLC)?
+Tabela~\ref{tab:groups} porównuje średnie korelacje miesięczne obu grup (test Welcha).
+
+\begin{table}[ht]
+  \centering
+  \input{tables/relations_groups.tex}
+  \caption{Średnie korelacje miesięczne: spółki tradycyjne (6) i OZE/mniejsze (4). Różnica = tradycyjne minus OZE.}
+  \label{tab:groups}
+\end{table}
+
+W danych nie ma istotnej różnicy między grupami. Korelacja z WIG jest podobna ($0{,}33$ wobec $0{,}29$,
+$p=0{,}78$), a z ropą Brent różnica wynosi $0{,}15$ przy $p=0{,}11$. Jedyny wynik na granicy istotności to
+gaz TTF: spółki OZE są z nim słabo, ale dodatnio skorelowane ($0{,}12$), a spółki tradycyjne prawie wcale
+($0{,}02$; $p=0{,}06$). Test ma niską moc (6 i 4 spółki), więc brak różnicy nie dowodzi, że jej nie ma.
+Hipoteza o silniejszej korelacji spółek gazowo-elektrycznych nie znajduje w danych potwierdzenia.
+
 \subsection{Event study}
-TODO
+
+Analizę zdarzeniową przeprowadzamy dla dwóch zdarzeń: inwazji Rosji na Ukrainę (24.02.2022, czwartek)
+i zdarzenia z 28.02.2026 (sobota). Ponieważ 28.02.2026 była sobota, pierwszą sesją po zdarzeniu jest
+poniedziałek 2.03.2026, i to ona jest dniem t0. Model rynkowy: $R_i = a_i + b_i R_{WIG}$, estymowany na oknie
+$[-250;-31]$ sesji przed t0. Anormalna stopa zwrotu $AR_{it} = R_{it} - (\hat a_i + \hat b_i R_{WIG,t})$, a skumulowana
+$CAR$ to suma AR w oknie. Istotność testujemy testem $t$ z odchyleniem resztowym (gwiazdki jak w tabeli~\ref{tab:capm}).
+OND ma krótszą historię (od 2021), więc jego okno estymacji dla 2022 roku jest krótsze (121 sesji).
+
+\begin{table}[ht]
+  \centering
+  \small
+  \input{tables/event_1.tex}
+  \caption{Inwazja Rosji na Ukrainę, 24.02.2022 (t0). WIG w dniu t0: $-10{,}7\%$. CAR w \%.}
+  \label{tab:ev2022}
+\end{table}
+
+\begin{table}[ht]
+  \centering
+  \small
+  \input{tables/event_2.tex}
+  \caption{Zdarzenie z 28.02.2026 (t0 = 2.03.2026). WIG w dniu t0: $-1{,}1\%$. CAR w \%.}
+  \label{tab:ev2026}
+\end{table}
+
+\paragraph{Zdarzenie 2022.} Reakcja była wyraźnie dodatnia dla spółek energetyczno-gazowych, mimo spadku WIG
+o ok. 11\% w dniu t0. Najsilniej zareagowały ENA, PGE, TPE i PKN: w oknie $[0;+5]$ CAR wynosił odpowiednio
+$+19{,}9$, $+33{,}1$, $+22{,}3$ i $+18{,}4\%$, wszystkie istotne na poziomie 5\%. Istotne były też KGN ($+8{,}2\%$)
+i, w oknie $[-1;+1]$, PEP i MLS. Mediana CAR$[0;+5]$ dla wszystkich dziesięciu spółek wynosi $+6{,}0\%$.
+MLS był jedynym istotnie ujemnym sygnałem w dniu t0 ($AR=-14{,}1\%$), ale już w oknie $[0;+10]$ odbił.
+
+\paragraph{Zdarzenie 2026.} Reakcja była słabsza i mniej jednoznaczna. W dniu t0 istotnie dodatnie były tylko
+CEZ ($AR=+5{,}0\%$) i PKN ($+5{,}8\%$), a zestawienie CAR$[0;+5]$ pokazuje, że średnio spółki traciły
+($-2{,}1\%$, mediana $-3{,}2\%$). Istotne ujemne reakcje miały TPE ($-13{,}2\%$ w oknie $[0;+5]$, $-22{,}2\%$ w $[0;+10]$)
+i PGE w oknie $[0;+10]$ ($-12{,}1\%$, na granicy istotności). Dodatnio na $[0;+10]$ zareagował PKN ($+14{,}9\%$).
+
+\begin{table}[ht]
+  \centering
+  \small
+  \input{tables/event_compare.tex}
+  \caption{Zestawienie CAR dla obu zdarzeń (w \%). Różnica = 2026 minus 2022 dla okna $[0;+5]$.}
+  \label{tab:evcomp}
+\end{table}
+
+\paragraph{Porównanie.} Reakcje na oba zdarzenia są ujemnie skorelowane (korelacja rang CAR$[0;+5]$: $-0{,}56$).
+Spółki, które zyskały w 2022 roku (ENA, PGE, TPE, KGN), w 2026 roku straciły. Wyjątkiem jest PKN, który
+zyskał w obu przypadkach ($+18{,}4\%$ i $+7{,}1\%$ w oknie $[0;+5]$). Ta spółka jest najbardziej powiązana z ropa
+(rafinerie), co jest zgodne z tezą, że wojna w 2026 roku miała głównie kanał naftowy. Jednak TTF wzrsło
+o 39\% w dniu t0 (wobec 7\% dla Brenta), a energetyka wytwórcza (PGE, TPE, ENA) nie zareagowała dodatnio, więc kanał gazowy
+nie wyjaśnia tego ruchu w sposób oczywisty.
+
+Ograniczenia: dwa zdarzenia to dwie próby, bez statystycznej weryfikacji różnicy między nimi. W 2022 roku
+ruch rynkowy był duży i całościowy, co utrudnia izolowanie efektu specółkowego. Testy t zakładają normalność
+i brak autokorelacji, a przy dziesięciu spółkach część istotności może być przypadkowa.
 
 \subsection{ESG}
-TODO
+Sprawdzamy, czy spółki mają oceny ESG od zewnętrznych agencji i czy te oceny zmieniały się w ostatnich latach. Uwzględniamy pięć źródeł, które publikują wyniki bezpłatnie lub które spółki same ujawniają:
+
+\begin{itemize}
+  \item \textbf{MSCI ESG Rating} – skala od CCC do AAA (AAA najlepsza), ocena względna na tle branży;
+  \item \textbf{Morningstar Sustainalytics ESG Risk Rating} – punkty od 0 wzwyż, im mniej, tym lepiej; kategorie: 0–10 znikome, 10–20 niskie, 20–30 średnie, 30–40 wysokie, powyżej 40 poważne (severe) ryzyko;
+  \item \textbf{CDP} (klimat, woda) – skala od D$-$ do A, ocenia ujawnienia i zarządzanie wpływem na środowisko;
+  \item \textbf{S\&P Global ESG Score (CSA)} – 0–100, im więcej, tym lepiej;
+  \item \textbf{Notoria ESG} – polska ocena od A do E publikowana m.in. przez BM Banku Millennium; ocenę C lub wyższą traktuje się jako uwzględnianie czynników zrównoważonego rozwoju.
+\end{itemize}
+
+Oceny różnych agencji nie są ze sobą porównywalne. Mierzą co innego (MSCI – zarządzanie ryzykami i szansami na tle branży, Sustainalytics – nieuregulowane ryzyko, CDP – jakość ujawnień klimatycznych).
+
+\begin{table}[ht]
+  \centering
+  \small
+  \begin{tabular}{@{}l p{3.1cm} p{3.1cm} p{3.1cm} p{3.1cm}@{}}
+    \toprule
+    \textbf{Spółka} & \textbf{MSCI} & \textbf{Sustainalytics} & \textbf{CDP Klimat} & \textbf{Inne} \\
+    \midrule
+    CEZ & BBB (2022) $\rightarrow$ AA (2023, 2025) & poprawa w 2025 & C $\rightarrow$ A$-$ (2025) & S\&P 53 $\rightarrow$ 62; Notoria A \\
+    PKN & BBB $\rightarrow$ A (II 2024) & 28,1 (średnie, IX 2020) & D $\rightarrow$ B (II 2025) & EcoVadis 74/100; Notoria B \\
+    PEP & brak danych & 18,6 (2023) $\rightarrow$ 17,7 (niskie) & C (2023) & SBTi; EcoVadis brąz; Notoria B \\
+    TPE & BBB (V 2024) & 37,9 (wysokie, XII 2025) & D (2022) $\rightarrow$ B (XI 2026) & S\&P 46 (X 2026); Notoria A \\
+    PGE & BB (V 2024) & 38,6 (wysokie, V 2023) & C (2022) $\rightarrow$ B (2023) & Notoria A \\
+    ENA & BB (V 2024) & brak danych & brak danych & Notoria B \\
+    KGN & – & – & – & Notoria B \\
+    OND & – & – & – & Notoria A \\
+    CLC & – & – & – & Notoria E \\
+    MLS & – & – & – & brak oceny \\
+    \bottomrule
+  \end{tabular}
+  \caption{Oceny ESG analizowanych spółek. „–” oznacza brak oceny danej agencji, „brak danych” – brak publicznie dostępnej informacji. MSCI dla TPE, PGE i ENA: stan na 17.05.2024; Notoria: stan na 31.08.2026.}
+  \label{tab:esg}
+\end{table}
+
+\paragraph{Duże spółki z ocenami międzynarodowymi.} \textbf{ČEZ} ma najlepszy profil ESG w grupie i systematycznie poprawia oceny u wszystkich głównych agencji. MSCI podniosło ocenę z BBB (2022) do AA (2023), a w 2025 roku ją utrzymało. W 2025 roku ocena CDP za klimat wzrosła z C do A$-$, a za gospodarkę wodną z C do B; wynik S\&P Global wzrósł o 9 punktów do 62/100. Według CSRHub, który agreguje oceny wielu agencji, ČEZ należy do 6\% najlepiej ocenianych spółek na świecie (grudzień 2025). Spółka wiąże z tymi ocenami koszt finansowania: ma kredyty powiązane z ratingiem ESG o łącznym limicie 30 mld CZK. Sprzyja temu bezemisyjna produkcja energii w elektrowniach jądrowych.
+
+\textbf{Orlen} wyraźnie poprawił oceny w latach 2024–2025. W lutym 2024 roku MSCI podniosło ocenę z BBB do A, głównie za filary środowiskowy i społeczny. Ma to bezpośrednie znaczenie finansowe, bo oprocentowanie 10-letnich obligacji ESG Orlenu z 2021 roku (1 mld zł) zależy od ratingu MSCI. W CDP (klimat) spółka awansowała z D do B (luty 2025). W Sustainalytics Orlen we wrześniu 2020 roku przeszedł z kategorii wysokiego do średniego ryzyka (28,1 pkt).
+
+\textbf{Polenergia} ma najniższe ryzyko ESG w Sustainalytics wśród polskich spółek z próby: wynik spadł z 18,6 pkt (2023) do 17,7 pkt, co oznacza kategorię niskiego ryzyka. Spółka ma cele klimatyczne zatwierdzone przez SBTi, otrzymała brązowy medal EcoVadis, a w CDP zadebiutowała z oceną C. Dobra ocena ESG pomogła w emisji zielonych obligacji na 750 mln zł na projekty Baltic 2 i 3.
+
+\paragraph{Grupy węglowe.} \textbf{Tauron}, \textbf{PGE} i \textbf{Enea} mają duże aktywa węglowe, co obniża ich oceny ESG. Tauron i PGE są w Sustainalytics w kategorii wysokiego ryzyka, ale poprawiają oceny w CDP. \textbf{Tauron} ma 46/100 w S\&P Global (październik 2026), 37,9 pkt w Sustainalytics (grudzień 2025) oraz ocenę B w CDP za klimat i wodę (listopad 2026), wobec D za klimat i C za wodę w 2022 roku. \textbf{PGE} podniosła ocenę CDP za klimat z C (2022) do B (2023), a wynik Sustainalytics (38,6 pkt w maju 2023) oznacza nadal wysokie ryzyko; w 2023 roku PGE podpisała dwie umowy kredytowe powiązane z ratingiem ESG. \textbf{Enea} łączy wytwarzanie energii z węgla z wydobyciem węgla przez LW Bogdanka; nie znaleźliśmy publicznie dostępnej, aktualnej oceny Sustainalytics dla tej spółki. W MSCI Tauron ma ocenę BBB, a PGE i Enea BB (stan na maj 2024).
+
+\paragraph{Mniejsze spółki.} \textbf{Kogeneracja}, \textbf{Onde}, \textbf{Columbus Energy} i \textbf{ML System} nie mają ocen MSCI, Sustainalytics, CDP ani S\&P Global. Dla trzech pierwszych dostępna jest ocena Notorii: Kogeneracja ma B, Onde A, a Columbus Energy ma E, co oznacza, że w tej metodyce jego akcje nie są uznawane za uwzględniające czynniki zrównoważonego rozwoju. ML System nie ma żadnej oceny ESG.
+
+\paragraph{Podsumowanie ESG.} W ostatnich latach oceny ESG większości spółek się poprawiały (ČEZ, Orlen, Polenergia, Tauron, PGE); w żadnej spółce nie znaleźliśmy udokumentowanego pogorszenia. Poprawa wynika w dużej mierze z lepszego raportowania (CDP, wymogi dyrektywy CSRD od 2024 roku), a nie tylko ze zmiany profilu działalności. W naszej próbie oceny ESG nie tłumaczą stóp zwrotu: ČEZ z najlepszymi ocenami zyskał w ostatnim roku 13,8\%, a Kogeneracja bez ocen międzynarodowych 60,7\%, Enea z oceną MSCI BB zyskała 137,5\% w 5 lat (tabela~\ref{tab:returns}).
+
