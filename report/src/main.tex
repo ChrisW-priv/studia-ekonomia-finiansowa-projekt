@@ -11,11 +11,13 @@
 \usepackage{amsmath}
 \usepackage{xcolor}
 \usepackage[hidelinks]{hyperref}
+% Długie adresy URL w bibliografii łamiemy także na myślnikach.
+\makeatletter\g@addto@macro\UrlBreaks{\do\-}\makeatother
 
 % Miejsca do uzupełnienia przez zespół (widoczne na czerwono w PDF – usunąć przed wysyłką).
 \newcommand{\uzupelnij}[1]{\textcolor{red}{\textbf{[DO UZUPEŁNIENIA: #1]}}}
 % Nazwa drugiego zdarzenia w event study (28.02.2026).
-\newcommand{\eventTwo}{\uzupelnij{nazwa zdarzenia z 28.02.2026}}
+\newcommand{\eventTwo}{Wojna na Bliskim Wschodzie (Iran)}
 
 \title{Ekonomia finansowa -- projekt zaliczeniowy\\[0.5em]
         {\large Analiza 10 wybranych spółek energetycznych}}

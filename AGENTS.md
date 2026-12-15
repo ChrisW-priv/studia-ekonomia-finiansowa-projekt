@@ -80,7 +80,7 @@ Data handling (already implemented):
 - Charts list companies in the order of Table 1 in the summary (`REPORT_ORDER` in `analysis.py`; keep it in sync with `summary.tex`).
 - Correlations (`relations.py`) use daily returns from the last year only; the table has companies as rows and factors as columns.
 - Tables use Polish number format (`analysis._pl`: thin-space thousands, decimal comma, `$-$` minus).
-- `\uzupelnij{...}` (red text in PDF) marks places the team must fill in. `\eventTwo` (in `main.tex`) is the name of the 2026-02-28 event. **There must be none left before submission:** `grep -n 'uzupelnij' report/src/*.tex`.
+- `\uzupelnij{...}` (red text in PDF) marks places the team must fill in. `\eventTwo` (in `main.tex`) is the name of the 2026-02-28 event ("Wojna na Bliskim Wschodzie (Iran)"). **There must be none left before submission:** `grep -n 'uzupelnij' report/src/*.tex`.
 - Significance stars: `*` 10%, `**` 5%, `***` 1% (`analysis.stars`).
 - Report text, table headers and code comments are in **Polish**. Keep it that way.
 - Numbers quoted in `.tex` prose are typed by hand from the script output. **After re-running any script, re-check every number cited in `analysis.tex` and `summary.tex`.**

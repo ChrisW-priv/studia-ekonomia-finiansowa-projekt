@@ -8,6 +8,7 @@ from pathlib import Path
 
 import duckdb
 import matplotlib
+import matplotlib.dates
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -297,6 +298,41 @@ def _grid(n: int = 10):
     return fig, axes.ravel()
 
 
+def _label_moves(fig, ax, s: pd.Series, m: pd.DataFrame) -> None:
+    """Pionowa linia w dniu ruchu + data i zwrot wzdłuż linii (pionowy tekst).
+
+    Dla każdej etykiety wybieramy pozycję (prawo/lewo od linii, góra/dół wykresu), która nie nachodzi
+    na inne etykiety, nie wychodzi poza wykres i zasłania jak najmniej punktów kursu.
+    Wywoływać po ostatecznym ułożeniu wykresów (tight_layout), bo pozycje liczymy w pikselach.
+    """
+    renderer = fig.canvas.get_renderer()
+    axbox = ax.get_window_extent(renderer)
+    pts = ax.transData.transform(np.column_stack([matplotlib.dates.date2num(s.index), s.to_numpy()]))
+    placed = []
+    for _, r in m.iterrows():
+        d = r["date"]
+        ax.axvline(d, color="red", lw=0.7, ls=":", alpha=0.7, zorder=1)
+        label = f"{d:%d.%m} {r['ret']:+.1%}".replace(".", ",").replace(",", ".", 1)
+        best = None
+        for i, (left, top) in enumerate([(False, True), (True, True), (False, False), (True, False)]):
+            txt = ax.text(d + pd.Timedelta(days=-2 if left else 2), 0.97 if top else 0.03, label,
+                          transform=ax.get_xaxis_transform(), rotation=90, fontsize=7, color="darkred",
+                          ha="right" if left else "left", va="top" if top else "bottom",
+                          bbox=dict(boxstyle="round,pad=0.1", fc="white", ec="none", alpha=0.75), zorder=4)
+            bb = txt.get_window_extent(renderer)
+            out = bb.x0 < axbox.x0 or bb.x1 > axbox.x1
+            clash = sum(bb.overlaps(o) for o in placed)
+            covered = sum(bb.contains(x, y) for x, y in pts)
+            score = (out * 1000 + clash * 100 + covered, i)
+            if best is None or score < best[0]:
+                if best is not None:
+                    best[1].remove()
+                best = (score, txt, bb)
+            else:
+                txt.remove()
+        placed.append(best[2])
+
+
 def fig_prices_1y(con, tickers, moves, path):
     p = con.sql(
         f"SELECT ticker, date, close FROM prices WHERE date >= DATE '{ONE_YEAR_START}' "
@@ -310,9 +346,11 @@ def fig_prices_1y(con, tickers, moves, path):
         ax.scatter(m["date"], p.loc[m["date"], t], color="red", s=18, zorder=3)
         ax.set_title(t, fontsize=10)
         ax.grid(alpha=0.3)
-    fig.suptitle("Kursy zamknięcia, ostatni rok (czerwone: 3 największe dzienne ruchy)")
+    fig.suptitle("Kursy zamknięcia, ostatni rok (czerwone: 3 największe dzienne ruchy, data i zwrot)")
     fig.autofmt_xdate()
     fig.tight_layout()
+    for ax, t in zip(axes, tickers):
+        _label_moves(fig, ax, p[t].dropna(), moves[moves.ticker == t].sort_values("date"))
     fig.savefig(path, dpi=130)
     plt.close(fig)
 

@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DB = ROOT / "data" / "db" / "duck.db"
 
 MARKET = "WIG"
-EVENTS = {"2022-02-24": "Inwazja Rosji na Ukrainę", "2026-02-28": "Zdarzenie z 28.02.2026"}
+EVENTS = {"2022-02-24": "Inwazja Rosji na Ukrainę", "2026-02-28": "Wojna na Bliskim Wschodzie (Iran)"}
 EST = (-250, -31)
 WIN = (-5, 10)
 CARS = {"[-5,-1]": (-5, -1), "[-1,+1]": (-1, 1), "[0,+5]": (0, 5), "[0,+10]": (0, 10)}

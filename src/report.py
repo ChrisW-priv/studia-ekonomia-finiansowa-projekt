@@ -98,7 +98,7 @@ pl.from_pandas(ap)
 
 # %% [markdown]
 # ## 6. Event study
-# Model rynkowy, okno estymacji [-250, -31], zdarzenia: 24.02.2022 i 28.02.2026 (t0 = 2.03.2026).
+# Model rynkowy, okno estymacji [-250, -31], zdarzenia: 24.02.2022 (inwazja Rosji na Ukrainę) i 28.02.2026 (wojna na Bliskim Wschodzie – Iran; t0 = 2.03.2026).
 
 # %%
 import event_study as es
