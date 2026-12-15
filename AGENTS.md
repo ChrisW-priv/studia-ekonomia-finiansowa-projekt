@@ -30,7 +30,7 @@ data/raw/              input CSVs (prices, factors, market caps) – see "Data" 
 data/db/duck.db        DuckDB built from data/raw (generated, rebuild with bootstrap_db.py)
 src/
   fetch_prices.py      Yahoo -> data/raw/<TICKER>.csv (Date, Close, Adj Close, Volume); skips CEZ
-  fetch_factors.py     Yahoo Brent/TTF/EURPLN -> factor_*.csv; FRED 10Y (backup)
+  fetch_factors.py     Yahoo Brent/TTF/EURPLN -> factor_*.csv; FRED 10Y + WIBOR 3M (control only, unused)
   bootstrap_db.py      CSV -> duck.db (tables instruments, prices; views)
   sql/                 all SQL: schema, loaders per source, views (prices_5y, prices_monthly,
                        returns_daily, returns_monthly)
@@ -54,15 +54,15 @@ report/
 
 ## Data
 
-| Instrument          | File                          | Source                    | Notes                                                                                                                  |
-| ------------------- | ----------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| 10 stocks           | `data/raw/<TICKER>.csv`       | Yahoo (`fetch_prices.py`) | `Close`, `Adj Close` (dividends), `Volume`; rows with Volume=0 are dropped on load                                     |
-| CEZ                 | `CEZ.csv`                     | Yahoo `CEZ.PR` (Prague)   | converted to PLN via EURPLN/EURCZK, own dividend adjustment; `cez_d.csv` (stooq, illiquid GPW line) is kept but unused |
-| WIG, WIG20          | `wig_d.csv`, `wig20_d.csv`    | stooq (manual)            | WIG is a total-return index                                                                                            |
-| WIBOR 3M            | `fred_wibor3m_pl_monthly.csv` | OECD via FRED             | **risk-free rate** (% p.a.); month t uses value of t−1                                                                 |
-| 10Y PL yield        | `10yply_b_d.csv`              | stooq (manual)            | APT factor (monthly change); `fred_10y_pl_monthly.csv` is a backup                                                     |
-| Brent, TTF, EUR/PLN | `factor_*.csv`                | Yahoo                     | futures front-month / FX                                                                                               |
-| Market cap          | `market_cap.csv`              | Yahoo quote, 15.12.2026   | used in the summary table                                                                                              |
+| Instrument           | File                       | Source                    | Notes                                                                                                                  |
+| -------------------- | -------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| 10 stocks            | `data/raw/<TICKER>.csv`    | Yahoo (`fetch_prices.py`) | `Close`, `Adj Close` (dividends), `Volume`; rows with Volume=0 are dropped on load                                     |
+| CEZ                  | `CEZ.csv`                  | Yahoo `CEZ.PR` (Prague)   | converted to PLN via EURPLN/EURCZK, own dividend adjustment; `cez_d.csv` (stooq, illiquid GPW line) is kept but unused |
+| WIG, WIG20           | `wig_d.csv`, `wig20_d.csv` | stooq (manual)            | WIG is a total-return index                                                                                            |
+| 10Y PL yield         | `10yply_b_d.csv`           | stooq (manual)            | **risk-free rate** (% p.a., month t uses last value of t−1, /12) and APT factor (monthly change)                       |
+| WIBOR 3M, 10Y (OECD) | `fred_*_pl_monthly.csv`    | OECD via FRED             | control series only, loaded into the DB but **not used** in the analysis                                               |
+| Brent, TTF, EUR/PLN  | `factor_*.csv`             | Yahoo                     | futures front-month / FX                                                                                               |
+| Market cap           | `market_cap.csv`           | Yahoo quote, 15.12.2026   | used in the summary table                                                                                              |
 
 stooq blocks scripted downloads (JS challenge), so stooq files are downloaded by hand.
 The column format differs between sources (stooq: `Data, ..., Zamkniecie`; Yahoo: `Date, Close`). Check the loaders in `src/sql/load_prices_*.sql`.
@@ -76,7 +76,7 @@ Data handling (already implemented):
 ## Conventions
 
 - Analysis period: **2021-12-01 .. 2026-11-30** (60 full months). "Last year" = 2025-12-01 .. 2026-11-30 (`ONE_YEAR_START` in `analysis.py`).
-- Market = WIG. Risk-free = WIBOR 3M. Portfolio for VaR = 100 000 PLN, 1-day horizon.
+- Market = WIG. Risk-free = 10Y Polish government bond yield (stooq). Portfolio for VaR = 100 000 PLN, 1-day horizon.
 - Charts list companies in the order of Table 1 in the summary (`REPORT_ORDER` in `analysis.py`; keep it in sync with `summary.tex`).
 - Correlations (`relations.py`) use daily returns from the last year only; the table has companies as rows and factors as columns.
 - Tables use Polish number format (`analysis._pl`: thin-space thousands, decimal comma, `$-$` minus).

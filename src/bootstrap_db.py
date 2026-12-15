@@ -20,12 +20,12 @@ SQL = Path(__file__).resolve().parent / "sql"
 EXTRA = {
     "wig_d.csv": ("WIG", "WIG", "PLN", "index", "stooq", "load_prices_stooq"),
     "wig20_d.csv": ("WIG20", "WIG20", "PLN", "index", "stooq", "load_prices_stooq"),
-    # `close` = rentowność w % rocznie
+    # `close` = rentowność w % rocznie; stopa wolna od ryzyka (poziom) i czynnik APT (zmiana)
     "10yply_b_d.csv": (
         "10y_pl_bond", "Rentowność 10-letnich obligacji PL (dzienna)", "PLN",
         "rate", "stooq", "load_prices_stooq",
     ),
-    # stopa wolna od ryzyka: WIBOR 3M (% rocznie, średnia miesięczna, OECD/FRED)
+    # kontrolnie, nieużywane w analizie: WIBOR 3M (% rocznie, średnia miesięczna, OECD/FRED)
     "fred_wibor3m_pl_monthly.csv": (
         "wibor3m", "Stopa międzybankowa 3M PL (WIBOR 3M, miesięczna, OECD)", "PLN",
         "rate", "fred", "load_prices_fred",

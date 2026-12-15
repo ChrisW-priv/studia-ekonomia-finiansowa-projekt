@@ -20,7 +20,7 @@
 # ## 1. Dane i okres analizy
 #
 # - Źródła: Yahoo Finance (10 spółek; CEZ = Praga, CEZ.PR przeliczony na PLN; Brent, TTF, EUR/PLN),
-#   stooq (WIG, WIG20, rentowność 10Y), OECD/FRED (WIBOR 3M = stopa wolna od ryzyka).
+#   stooq (WIG, WIG20, rentowność 10Y = stopa wolna od ryzyka i czynnik APT).
 # - Ceny dzienne; stopy zwrotu z kursów skorygowanych o dywidendy (`adj_close`).
 #   Wiersze z zerowym wolumenem (puste sesje Yahoo, zawieszenie CLC) są pomijane.
 # - **Okres analizy: 5 lat, pełne miesiące – od 2021-12-01 do 2026-11-30 włącznie**
@@ -86,7 +86,7 @@ pl.from_pandas(moves)
 # %% [markdown]
 # ## 5. CAPM i APT
 #
-# Dane miesięczne (60 obs.), rynek = WIG, stopa wolna od ryzyka = WIBOR 3M z poprzedniego miesiąca (/12).
+# Dane miesięczne (60 obs.), rynek = WIG, stopa wolna od ryzyka = rentowność 10Y z końca poprzedniego miesiąca (/12).
 
 # %%
 cap = an.capm(rm, rf["rf"], tickers)

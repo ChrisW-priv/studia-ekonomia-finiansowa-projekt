@@ -27,8 +27,10 @@ MARKET = "WIG"  # indeks rynkowy w CAPM/APT
 # Kolejność spółek na wykresach = kolejność w tabeli 1 raportu (report/src/summary.tex, wg kapitalizacji).
 REPORT_ORDER = ["PKN", "CEZ", "PGE", "TPE", "ENA", "PEP", "KGN", "OND", "CLC", "MLS"]
 FACTORS = ["BRENT", "TTF", "EURPLN"]  # czynniki makro APT (+ rynek, + zmiana rentowności)
-RF_TICKER = "wibor3m"  # stopa wolna od ryzyka: WIBOR 3M (OECD/FRED, średnia miesięczna), wartość z poprzedniego miesiąca
-YIELD_TICKER = "10y_pl_bond"  # rentowność 10Y (dzienna, stooq) -> ostatnia wartość w miesiącu; czynnik APT (zmiana)
+# Rentowność 10-letnich obligacji PL (dzienna, stooq) -> ostatnia wartość w miesiącu.
+# Poziom z końca poprzedniego miesiąca = stopa wolna od ryzyka; zmiana miesięczna = czynnik APT.
+RF_TICKER = "10y_pl_bond"
+YIELD_TICKER = "10y_pl_bond"
 
 # ---------------------------------------------------------------- dane
 
@@ -66,8 +68,8 @@ def _monthly_series(con, ticker: str) -> pd.Series:
 def monthly_rf(con, months: pd.Index) -> pd.DataFrame:
     """Stopa wolna od ryzyka i zmiana rentowności 10Y w miesiącach analizy.
 
-    - rf: WIBOR 3M (% rocz.) z poprzedniego miesiąca / 12 – stopa znana na początku miesiąca
-      (bez efektu look-ahead); brakujące miesiące na końcu = ostatnia wartość
+    - rf: rentowność 10Y (% rocz.) z końca poprzedniego miesiąca / 12 – stopa znana na początku
+      miesiąca (bez efektu look-ahead); brakujące miesiące = ostatnia wartość
     - d_yield: zmiana rentowności 10Y (p.p.) między końcami miesięcy
     """
     idx = pd.to_datetime(list(months))
@@ -75,8 +77,8 @@ def monthly_rf(con, months: pd.Index) -> pd.DataFrame:
     w = _monthly_series(con, RF_TICKER).reindex(full_idx).ffill()
     y = _monthly_series(con, YIELD_TICKER).reindex(full_idx).ffill()
     out = pd.DataFrame(index=months)
-    out["wibor_pct"] = w.shift(1).reindex(idx).to_numpy()
-    out["rf"] = out["wibor_pct"] / 100 / 12
+    out["rf_pct"] = w.shift(1).reindex(idx).to_numpy()
+    out["rf"] = out["rf_pct"] / 100 / 12
     out["yield_pct"] = y.reindex(idx).to_numpy()
     out["d_yield"] = (y - y.shift(1)).reindex(idx).to_numpy()
     return out
@@ -93,7 +95,7 @@ def capm(rm: pd.DataFrame, rf: pd.Series, tickers: list[str]) -> pd.DataFrame:
     """r_i - rf = alfa + beta (r_m - rf) + e, miesięczne dane.
 
     Oczekiwana (wymagana) stopa zwrotu wg CAPM, rocznie: E(R) = rf + beta * MRP, gdzie
-    rf = średni WIBOR 3M w okresie, MRP = średnia nadwyżkowa stopa zwrotu WIG (x12).
+    rf = średnia rentowność 10Y w okresie, MRP = średnia nadwyżkowa stopa zwrotu WIG (x12).
     """
     mkt = rm[MARKET] - rf
     rf_y, mrp_y = rf.mean() * 12, mkt.mean() * 12
@@ -458,7 +460,7 @@ def main() -> None:
     pd.set_option("display.width", 200)
     print(rs.round(1).to_string(index=False))
     print(cap.round(3).to_string(index=False))
-    print("rf (WIBOR 3M) śr. rocznie:", round(cap.attrs["rf_y"] * 100, 2), " premia WIG:", round(cap.attrs["mrp_y"] * 100, 2))
+    print("rf (rentowność 10Y) śr. rocznie:", round(cap.attrs["rf_y"] * 100, 2), " premia WIG:", round(cap.attrs["mrp_y"] * 100, 2))
     print("VIF czynników APT:\n", vif(rm, rf).round(2).to_string())
     print(ap.round(3).to_string(index=False))
     print(v5.round(0).to_string(index=False))

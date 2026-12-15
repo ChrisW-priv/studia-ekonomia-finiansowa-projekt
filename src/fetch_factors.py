@@ -1,9 +1,9 @@
 """Pobiera dane pomocnicze do CAPM/APT do data/raw/.
 
 - czynniki makro z Yahoo Finance (Brent, gaz TTF, EUR/PLN): factor_<nazwa>.csv
-- stopa wolna od ryzyka: 3-miesięczna stopa międzybankowa PL (WIBOR 3M, średnia miesięczna,
-  OECD przez FRED) -> fred_wibor3m_pl_monthly.csv
-- kontrolnie: miesięczna rentowność 10-letnich obligacji PL (OECD/FRED) -> fred_10y_pl_monthly.csv
+- kontrolnie (nieużywane w analizie; stopą wolną od ryzyka jest dzienna rentowność 10Y ze stooq,
+  10yply_b_d.csv): miesięczna rentowność 10Y PL (OECD/FRED) -> fred_10y_pl_monthly.csv
+  i WIBOR 3M (OECD/FRED) -> fred_wibor3m_pl_monthly.csv
 """
 
 import urllib.request
